@@ -1,0 +1,15 @@
+.inboxFilters { display: flex; gap: 8px; }
+.inboxFilters [aria-pressed=true] { background: #fff2e8; border-color: #e8bc9e; color: var(--accent); }
+.inboxCard {
+  display: grid; grid-template-columns: 22px minmax(0,1fr); column-gap: 10px;
+  > svg { color: var(--muted); margin-block-start: 2px; }
+  &.inboxUnread > svg { color: var(--accent); }
+  header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 5px 9px; }
+  h2 { font-size: 16px; }
+}
+.inboxDetail > p { margin: 0; overflow-wrap: anywhere; }
+.clockCard {
+  .recordFacts strong { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
+  summary { color: var(--accent); display: flex; align-items: center; min-height: 44px; }
+  details p { font-size: 13px; margin-block: 3px 5px; }
+}

@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {FileText,FolderPlus} from 'lucide-react';
+import {FileText,FolderPlus,ArrowUpRight} from 'lucide-react';
 import {RoadPhoto} from '../components/RoadPhoto/RoadPhoto';
 import {activeManagers,createProject,handovers,type ProjectUpload} from './Project.api';
-import {useResource,message} from './resource';
+import {useResource} from './resource';
+import {EmptyState,ResourceState} from './ResourceState';
 import {errorText} from './http';
 import type {Project} from './schedule';
 import './Project.scss';
@@ -60,10 +61,10 @@ export function ProjectForm({created}:{created:(project:string)=>void}){
       <fieldset disabled={busy}>
         <legend>Thông tin dự án</legend>
         <div className="projectFields"><label>Tên dự án<input required name="name" maxLength={240}/></label><label>Mã dự án<input required name="code" maxLength={50}/></label></div>
-        <label>PM phụ trách<select name="pm" required defaultValue=""><option value="">Chọn PM đang hoạt động</option>
+        <label>Quản lý dự án phụ trách<select name="pm" required defaultValue=""><option value="">Chọn quản lý dự án</option>
           {managers.data?.map(pm=><option key={pm.userId} value={pm.userId}>{pm.displayName}</option>)}
         </select></label>
-        {message(managers)&&<p role="status">{message(managers)}</p>}
+        <ResourceState state={managers} loading="Đang tải quản lý dự án…"/>
       </fieldset>
       <fieldset disabled={busy}>
         <legend>Bàn giao và bảo hành</legend>
@@ -73,20 +74,31 @@ export function ProjectForm({created}:{created:(project:string)=>void}){
       </fieldset>
       {status&&<p role="status">{status}</p>}
       {error&&<p role="alert">{error}</p>}
-      <div className="actions"><button disabled={busy||!managers.data?.length}>{busy?'Đang lưu…':'Lưu dự án'}</button></div>
+      <div className="actions"><button className="primary" disabled={busy||!managers.data?.length}>{busy?'Đang lưu…':'Lưu dự án'}</button></div>
     </form>
   </section>;
 }
 
 export function ProjectDetails({project}:{project:Project}){
   const documents=useResource(project.projectId,signal=>handovers(project.projectId,signal));
-  return <section className="panel stack projectSheet"><header><FileText size={22}/><h1>{project.name}</h1></header>
-    <dl><dt>Mã dự án</dt><dd>{project.projectCode}</dd><dt>PM phụ trách</dt><dd>{project.primaryProjectManagerName||'Chưa phân công'}</dd></dl>
-    <h2>Hồ sơ bàn giao</h2>
-    {message(documents)&&<p role="status">{message(documents)}</p>}
-    {documents.data?.items.length===0&&<p>Chưa có hồ sơ bàn giao.</p>}
-    {documents.data?.items.map(item=><article className="projectDocument" key={item.id}><div><strong>{item.documentNo}</strong><p>Ngày bàn giao · {item.handoverDate}</p></div>
-      {item.fileId?<a href={'/api/v1/files/'+item.fileId+'/content'} target="_blank" rel="noreferrer">Xem PDF bàn giao</a>:<span>Chưa đính kèm PDF</span>}</article>)}
+  return <section className="stack projectDetails">
+    <header className="supFeatureTitle"><p>Thông tin dự án</p><h1>{project.name}</h1></header>
+    <div className="panel projectSummary">
+      <div><span>Mã dự án</span><strong>{project.projectCode}</strong></div>
+      <div><span>Quản lý dự án phụ trách</span><strong>{project.primaryProjectManagerName || 'Chưa phân công'}</strong></div>
+    </div>
+    <section className="stack projectHandovers">
+      <h2>Hồ sơ bàn giao</h2>
+      <ResourceState state={documents} loading="Đang tải hồ sơ bàn giao…"/>
+      {documents.data?.items.length === 0 && <EmptyState title="Chưa có hồ sơ bàn giao."/>}
+      {documents.data?.items.map(item => <article className="panel projectDocument" key={item.id}>
+        <div className="projectDocumentInfo"><FileText size={20} aria-hidden="true"/>
+          <div><h3>{item.documentNo}</h3><p>Ngày bàn giao {item.handoverDate}</p></div>
+        </div>
+        {item.fileId ? <a className="secondary" href={'/api/v1/files/'+item.fileId+'/content'} target="_blank" rel="noreferrer">
+          Xem PDF bàn giao <ArrowUpRight size={15} aria-hidden="true"/>
+        </a> : <span>Chưa đính kèm PDF</span>}
+      </article>)}
+    </section>
   </section>;
 }
-

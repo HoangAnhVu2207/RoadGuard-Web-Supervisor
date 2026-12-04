@@ -1,39 +1,42 @@
+.repairQueue {display: grid; gap: 10px; }
+.repairHeadingTitle {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  h1 { margin: 0; }
+}
+.repairHeading h2 {font-size: 18px; margin: 0; }
 .repairComparison {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-
-  section {
-    border: 1px solid #eadfd0;
-    border-radius: 1rem;
-    background: #fffaf3;
-    padding: 1rem;
-  }
-
-  h4 { margin-top: 0; }
-
-  @media (max-width: 680px) { grid-template-columns: 1fr; }
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 12px;
+  h2 { font-size: 17px; margin: 0; }
 }
-
-.repairPhotos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: 0.65rem;
+.repairAttempt {
+  > p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+  & + & { border-block-start: 1px solid var(--line); padding-block-start: 10px; }
 }
-
-.repairPhoto {
-  color: #543015;
-  background: #fff;
-  text-align: start;
-  border: 1px solid #e6d5c4;
-
-  img {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 4 / 3;
-    object-fit: contain;
-    background: #f6f0e8;
+.repairPhotos { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap: 8px; }
+.repairPhoto.secondary {
+  display: grid; align-content: start; text-align: start; overflow: hidden; padding: 0; color: var(--ink);
+  img, .repairImageUnavailable {
+    width: 100%; height: auto; aspect-ratio: 16 / 10; display: block; object-fit: contain; background: #f6f0e8;
+    max-height: 230px;
   }
-
-  span { display: block; padding: 0.45rem 0; }
+  .repairImageUnavailable { display: grid; place-content: center; justify-items: center; gap: 6px; font-size: 12px; }
+  > span:not(.repairImageUnavailable) { display: grid; padding: 8px 10px; gap: 3px; }
+  strong { font-size: 13px; }
+  small { color: var(--muted); font-weight: 400; }
+}
+.repairDecision {
+  h2 { display:flex; align-items:center; gap:8px; font-size: 17px; margin: 0; }
+  label { flex: 1 1 14rem; }
+}
+.repairHistory {
+  summary { display: flex; align-items: center; min-height: 44px; }
+  summary::after { content: '+'; margin-left: auto; }
+  &[open] summary::after { content: '−'; }
+  p { display: grid; gap: 4px; border-block-start: 1px solid var(--line); padding-block-start: 8px; }
+  span { color: var(--muted); font-size: 13px; }
+}
+@media (max-width: 680px) {
+  .repairComparison { grid-template-columns: 1fr; }
+  .repairPhoto.secondary :is(img,.repairImageUnavailable) { max-height: 160px; }
+  .repairDecision button { width: 100%; }
 }

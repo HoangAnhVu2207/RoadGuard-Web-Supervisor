@@ -66,6 +66,14 @@ export default function RouteMap({
         ...(coords.length > 1 ? {bounds: boundsOf(coords), fitBoundsOptions: {padding: 42, maxZoom: 18}} : {center: [lng!, lat!], zoom: 17}),
         dragRotate: false,
         attributionControl: false,
+        locale: {
+          'Map.Title': 'Bản đồ',
+          'Marker.Title': 'Vị trí thiết bị bay',
+          'NavigationControl.ZoomIn': 'Phóng to bản đồ',
+          'NavigationControl.ZoomOut': 'Thu nhỏ bản đồ',
+          'AttributionControl.ToggleAttribution': 'Hiện nguồn bản đồ',
+          'AttributionControl.MapFeedback': 'Góp ý về bản đồ',
+        },
         style: {version: 8, sources: {
           osm: {
             type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19,
@@ -149,11 +157,10 @@ export default function RouteMap({
 
   return <div className="routeMap">
     <div ref={element} className="routeDrawing" data-segment={selected} data-ready={ready} data-outline-count={features.length}
-      role="region" aria-label={isPositionMap ? 'Bản đồ vị trí drone' : 'Bản đồ tim tuyến và đoạn đường'}/>
+      role="region" aria-label={isPositionMap ? 'Bản đồ vị trí thiết bị bay' : 'Bản đồ tim tuyến và đoạn đường'}/>
     {ready && !failed && !isPositionMap && <button type="button" className="secondary routeMapReset" onClick={showRoute}>Toàn tuyến</button>}
     {ready && !failed && features.length>0 && <p className="routeMapHint">Viền các đoạn trên bản đồ mang tính minh họa.</p>}
     {failed && <p role="status">{isPositionMap ? 'Không tải được bản đồ. Tọa độ vẫn hiển thị bên trên.' : 'Không tải được bản đồ. Bạn vẫn có thể chọn đoạn theo lý trình.'}</p>}
     {tileError && !failed && <p role="status">Chưa tải được nền bản đồ.</p>}
   </div>;
 }
-

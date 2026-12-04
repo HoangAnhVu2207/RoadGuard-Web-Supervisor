@@ -1,7 +1,10 @@
 import {lazy,Suspense,useRef,useState,type CSSProperties} from 'react';
 import {ChevronRight, MapPin, RefreshCw, Route} from 'lucide-react';
 import {geometry,decideRoute,segmentColors,segmentSet,validLine,type Segment} from './geometry.api';
-import {useResource,message} from './resource';
+import {useResource} from './resource';
+import {EmptyState,LoadingState,ResourceState} from './ResourceState';
+import {ShortId,StatusPill} from './RecordMeta';
+import {statusLabel,reasonLabel} from './labels';
 import {errorText} from './http';
 import './Geometry.scss';
 const RouteMap=lazy(()=>import('./RouteMap'));
@@ -12,8 +15,8 @@ function station(meters:number|null){
  return (meters<0?'−':'')+Math.floor(rounded/1000)+'+'+String(rounded%1000).padStart(3,'0');
 }
 const localWrites=location.origin==='http://127.0.0.1:4177';
-const statusLabel: Record<string,string> = {
-  SUBMITTED: 'Chờ Supervisor duyệt', CONFIRMED: 'Đã xác nhận', REJECTED: 'Đã trả về PM',
+const decisions: Record<string,string> = {
+  SUBMITTED: 'Chờ giám sát duyệt', CONFIRMED: 'Đã xác nhận', REJECTED: 'Đã trả về quản lý dự án',
   DRAFT: 'Bản nháp', CHANGES_REQUESTED: 'Yêu cầu chỉnh sửa',
 };
 
@@ -47,26 +50,34 @@ export function Geometry({project}:{project:string}){
  const canDraw=!data?.sampleOnly&&!result.data?.sampleOnly&&(validLine(mapLine)||hasMappedSegments);
  return <section className="stack routeReview">
    <div className="routeSummary"><h1>Tuyến và đoạn</h1><button className="secondary" onClick={()=>setRefresh(v=>v+1)}><RefreshCw size={16} aria-hidden="true"/>Tải lại bản trình</button></div>
-   {message(state)&&<p role="status">{message(state)}</p>}{data===null&&<p>Chưa có bản trình tim tuyến.</p>}
+   <ResourceState state={state} loading="Đang tải bản trình tim tuyến…"/>
+   {data===null&&<EmptyState title="Chưa có bản trình tim tuyến.">
+     Bản trình sẽ xuất hiện sau khi quản lý dự án nộp tim tuyến.
+   </EmptyState>}
    {notice&&<p role="status">{notice}</p>}
    {data&&<>
-     <div className="routeSummary routeIdentity"><h2><Route size={21} aria-hidden="true"/>{data.draft.roadName||data.draft.roadCode}</h2><strong>{statusLabel[data.draft.status.toUpperCase()]||data.draft.status}</strong></div>
+     <div className="panel routeSummary routeIdentity"><h2><Route size={21} aria-hidden="true"/>{data.draft.roadName||data.draft.roadCode}</h2><div className="routeIdentityFacts"><StatusPill>{decisions[data.draft.status.toUpperCase()] ?? statusLabel(data.draft.status)}</StatusPill>
+       <ShortId value={data.submission.draftId} label="mã bản trình"/></div></div>
      <div className="routeReviewGrid">
       <article className="panel routePanel stack">
        <h3><MapPin size={17} aria-hidden="true"/>{routePath?'Bản đồ tuyến đã xác nhận':'Bản đồ tim tuyến đang trình'}</h3>
-       {canDraw?<Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><RouteMap line={mapLine} segments={segments} widthProfile={data.widthProfile} selected={current?.id??''} onSelect={setSelected}/></Suspense>
-        :<p className="routeEmpty" role="status">{setId&&(!result.data&&!result.error)?'Đang tải vị trí các đoạn…':'Chưa có tọa độ WGS84 để hiển thị tuyến trên bản đồ.'}</p>}
+       {canDraw?<Suspense fallback={<LoadingState label="Đang tải bản đồ…"/>}><RouteMap line={mapLine} segments={segments} widthProfile={data.widthProfile} selected={current?.id??''} onSelect={setSelected}/></Suspense>
+        :setId && result.data===undefined
+          ? <ResourceState state={result} loading="Đang tải vị trí các đoạn…"/>
+          : <EmptyState title={data.sampleOnly || result.data?.sampleOnly ? 'Tuyến đang dùng hình học minh họa.' : 'Chưa có tọa độ WGS84.'}>
+            {segments.length>0 ? 'Bạn vẫn có thể xem các đoạn theo lý trình.' : 'Bản đồ sẽ hiển thị khi có dữ liệu vị trí phù hợp.'}
+          </EmptyState>}
        {data.readiness&&<details className="routeReadiness"><summary>{data.readiness.ready?'Đủ điều kiện trình duyệt':'Cần kiểm tra dữ liệu tim tuyến'}</summary>
-        <p>Kiểm tra hệ tọa độ · {data.readiness.crsStatus}</p>
-        {[...new Set([...data.readiness.missingFields,...data.readiness.errors,...data.readiness.warnings])].map(issue=><p key={issue}>{issue}</p>)}
+        <p>Kiểm tra hệ tọa độ · {statusLabel(data.readiness.crsStatus)}</p>
+        {[...new Set([...data.readiness.missingFields,...data.readiness.errors,...data.readiness.warnings])].map(issue=><p key={issue} title={issue}>{reasonLabel(issue)}</p>)}
        </details>}
       </article>
       <aside className="panel stack routeSegments" aria-label="Các đoạn đường">
        <h3>Đoạn đã công bố <span>{segments.length}</span></h3>
        {data.sets.length>1&&<label>Bộ đoạn<select value={setId} onChange={event=>{setChosenSet(event.target.value);setSelected('');}}>
-         {data.sets.map(set=><option value={set.id} key={set.id}>{set.id.slice(0,8)}</option>)}</select></label>}
-       {setId&&message(result)&&<p role="status">{message(result)}</p>}
-       {(!setId || result.data?.segments.length===0)&&<p className="sub">Tuyến chưa có bộ đoạn công bố.</p>}
+         {data.sets.map(set=><option value={set.id} key={set.id}>#{set.id.slice(0,4)}</option>)}</select></label>}
+       {setId&&<ResourceState state={result} loading="Đang tải bộ đoạn…"/>}
+       {(!setId || result.data?.segments.length===0)&&<EmptyState title="Tuyến chưa có bộ đoạn công bố."/>}
        {segments.length>0&&<>
          <div role="group" aria-label="Thước lý trình" className="segmentRail">
            {segments.map((segment,index)=><button key={segment.id} type="button" aria-pressed={current?.id===segment.id}
@@ -85,9 +96,8 @@ export function Geometry({project}:{project:string}){
        <label>Ngày hiệu lực<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
        <label>Lý do quyết định<input value={reason} onChange={event=>setReason(event.target.value)}/></label>
        <div className="actions"><button className="primary" disabled={busy||!date||!reason.trim()||!data.readiness?.ready} onClick={()=>void decide('confirm')}>Xác nhận tim tuyến</button>
-         <button className="secondary" disabled={busy||!reason.trim()} onClick={()=>void decide('reject')}>Trả lại PM</button></div>
+         <button className="secondary" disabled={busy||!reason.trim()} onClick={()=>void decide('reject')}>Trả lại quản lý dự án</button></div>
      </div>}
    </>}
  </section>;
 }
-

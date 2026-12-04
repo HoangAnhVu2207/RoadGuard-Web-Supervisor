@@ -31,3 +31,11 @@ Mở stack RoadGuard Docker. Đặt biến môi trường RG_SUP_DOCKER_CA trỏ
     node tools/supervisor-server.mjs docker
 
 Mở [Web Supervisor tại cổng 4177](http://127.0.0.1:4177/) và đăng nhập bằng tài khoản Supervisor của Docker.
+
+## Tài liệu của bản hiện tại
+
+- [Đặc tả](SPEC.md)
+- [Thiết kế](DESIGN.md)
+- [Ma trận API Supervisor](docs/API-SUP.md)
+- [Kết quả audit UI/UX](UI_UX_AUDIT.md)
+- [Nhật ký thay đổi](CHANGELOG.md)

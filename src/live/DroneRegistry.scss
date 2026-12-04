@@ -1,0 +1,5 @@
+.droneRegistry .recordGrid article { gap: 9px; align-content: start; }
+.droneRegistry .droneEdit { justify-self: start; }
+.droneRegistry .recordActions select { min-width: 140px; }
+.droneForm { scroll-margin-top: 76px; }
+.droneForm :is(input,select) { width: 100%; min-width: 0; }

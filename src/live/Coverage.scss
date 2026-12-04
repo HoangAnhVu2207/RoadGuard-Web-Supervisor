@@ -1,0 +1,6 @@
+.coverageSection { gap: 9px; }
+.coverageSection h2 { margin: 0; }
+.coverageNote, .coverageRow p { color: var(--muted); font-size: 13px; }
+.coverageRow + .coverageRow { border-top: 1px solid var(--line); padding-top: 9px; }
+.coverageRow p { margin: 4px 0 0; }
+.coverageSection .recordFacts svg { flex-shrink: 0; color: var(--accent); }

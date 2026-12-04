@@ -1,0 +1,32 @@
+.resourceState {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 70px;
+  min-width: 0;
+  border: 1px dashed var(--line);
+  background: #fdfbf8;
+  border-radius: 11px;
+  padding: 12px 14px;
+  color: var(--ink, #292524);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.resourceIcon {
+  flex: 0 0 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--accent);
+  background: #fff1e5;
+}
+.resourceHelp { color: var(--muted); margin-top: 3px; font-size: 13px; }
+.resourceLoading { color: var(--muted); }
+.resourceLoading svg { animation: resource-spin 1.4s linear infinite; }
+.resourceError { align-items: flex-start; flex-wrap: wrap; background: #fff7f3; border-style: solid; }
+.resourceError [role='alert'] { flex: 1 1 150px; }
+.resourceRetry { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+@keyframes resource-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .resourceLoading svg { animation: none; } }

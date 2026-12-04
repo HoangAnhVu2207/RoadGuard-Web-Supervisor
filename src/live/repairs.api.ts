@@ -12,10 +12,10 @@ export type RepairItem = {
 
 export const repairStatus: Record<string, string> = {
   AwaitingApproval: 'Chờ duyệt phương án',
-  ReadyToAssign: 'Đã duyệt · chờ PM giao Crew',
-  Assigned: 'Đã giao Crew',
+  ReadyToAssign: 'Đã duyệt · chờ phân công đội sửa chữa',
+  Assigned: 'Đã giao đội sửa chữa',
   InProgress: 'Đang sửa chữa',
-  Submitted: 'Chờ PM xem báo cáo',
+  Submitted: 'Chờ quản lý dự án xem báo cáo',
   Reviewed: 'Chờ xác nhận hoàn tất',
   Confirmed: 'Đã xác nhận hoàn tất',
 };
@@ -46,4 +46,3 @@ export async function normalRepairs(project: string, signal: AbortSignal) {
   }
   return rows.sort((a, b) => Number(Boolean(supervisorDecision(b.item.state))) - Number(Boolean(supervisorDecision(a.item.state))));
 }
-

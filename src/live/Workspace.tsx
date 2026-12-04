@@ -1,65 +1,68 @@
 import {lazy, Suspense, useEffect, useRef, useState} from 'react';
-import {ArrowLeft, Bell, CalendarDays, ChartNoAxesColumn, ClipboardCheck, Clock3, FolderOpen, FolderPlus, Map, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, Plane, Route, Workflow} from 'lucide-react';
-import {gsap} from 'gsap';
-import {projects} from './schedule';
-import {useResource, message} from './resource';
+import {ArrowLeft, Bell, LogOut, Menu, Route} from 'lucide-react';
+import {projects, type Project} from './schedule';
+import {useResource} from './resource';
+import {EmptyState, LoadingState, ResourceState} from './ResourceState';
+import {navSection, readRoute, workspaceHref} from './navigation';
+import {SupervisorNav, SupervisorNavDrawer} from './SupervisorNav';
 import Agenda from './Agenda';
-import {TestSteps} from './TestSteps';
 import './Workspace.scss';
 
 const Detail = lazy(() => import('./Task'));
-const Analysis = lazy(() => import('./Analysis').then(module => ({default: module.Analysis})));
-const Geometry = lazy(() => import('./Geometry').then(module => ({default: module.Geometry})));
-const Repairs = lazy(() => import('./Repairs').then(module => ({default: module.Repairs})));
+const SurveyIndex = lazy(() => import('./Task').then(module => ({default:module.SurveyIndex})));
+const Analysis = lazy(() => import('./Analysis').then(module => ({default:module.Analysis})));
+const Geometry = lazy(() => import('./Geometry').then(module => ({default:module.Geometry})));
+const Repairs = lazy(() => import('./Repairs').then(module => ({default:module.Repairs})));
 const ProjectForm = lazy(() => import('./Project').then(module => ({default:module.ProjectForm})));
 const ProjectDetails = lazy(() => import('./Project').then(module => ({default:module.ProjectDetails})));
 const Cases = lazy(() => import('./Cases'));
 const Inbox = lazy(() => import('./Inbox').then(module => ({default:module.Inbox})));
 const Duties = lazy(() => import('./Inbox').then(module => ({default:module.Duties})));
 const Lifecycle = lazy(() => import('./Operations').then(module => ({default:module.Lifecycle})));
-const Drones = lazy(() => import('./DroneRegistry'));
 const Reports = lazy(() => import('./Operations').then(module => ({default:module.Reports})));
+const Drones = lazy(() => import('./DroneRegistry'));
 const RoadCoverage = lazy(() => import('./Coverage'));
+const Personnel = lazy(() => import('./Personnel'));
+const TestSteps = lazy(() => import('./TestSteps').then(module => ({default:module.TestSteps})));
 
-const navigation = [
-  {title: 'Giám sát', items: [
-    ['', 'Lịch giám sát', CalendarDays],
-    ['repairs', 'Hồ sơ sửa chữa', ClipboardCheck],
-    ['cases', 'Phản ánh', MessageSquare],
-    ['notifications', 'Thông báo', Bell],
-  ]},
-  {title: 'Dự án', items: [
-    ['project', 'Hồ sơ dự án', FolderOpen],
-    ['geometry', 'Tuyến và đoạn', Route],
-    ['coverage', 'Phạm vi tuyến', Map],
-    ['duties', 'Nghĩa vụ', Clock3],
-    ['lifecycle', 'Vòng đời dự án', Workflow],
-  ]},
-  {title: 'Vận hành', items: [
-    ['reports', 'Báo cáo', ChartNoAxesColumn],
-    ['drones', 'Thiết bị bay', Plane],
-  ]},
-] as const;
 const readPath = () => location.hash.slice(2);
+const localTools = new URLSearchParams(location.search).get('tools') === '1';
 
-export default function Workspace() {
+function recordBack(project: string, kind: string, fromSurveyList: boolean, id?: string, workId?: string) {
+  if (kind === 'dataset' && id && workId) return {href:workspaceHref(project,'dataset/'+id), label:'Lượt phân tích video'};
+  if (kind === 'survey' && fromSurveyList) return {href:workspaceHref(project,'surveys'), label:'Nhiệm vụ khảo sát', aria:'Về danh sách nhiệm vụ khảo sát'};
+  if (['survey', 'field', 'plan'].includes(kind)) return {href:workspaceHref(project), label:'Lịch giám sát', aria:'Về lịch giám sát'};
+  if (kind === 'repairs' && (id || workId)) return {href:workspaceHref(project,'repairs'), label:'Hồ sơ sửa chữa'};
+  if (kind === 'notifications' && id) return {href:workspaceHref(project,'notifications'), label:'Thông báo'};
+  if (kind === 'cases' && id) return {href:workspaceHref(project,'cases'), label:'Phản ánh'};
+  return undefined;
+}
+
+export default function Workspace({displayName,signOut,error}: {displayName:string; signOut:()=>void; error:string}) {
   const [path, setPath] = useState(readPath);
   const [compact, setCompact] = useState(() => localStorage.getItem('rg-sup-rail') === 'compact');
   const [mobileMenu, setMobileMenu] = useState(false);
   const [revision, setRevision] = useState(0);
-  const rail = useRef<HTMLElement>(null);
+  const [lastProjects, setLastProjects] = useState<Project[]>();
   const main = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const [selected, kind, id, workId] = path.split('/');
-  const state = useResource('projects/' + revision, projects);
-  const project = selected ? state.data?.find(p => p.projectId === selected) : state.data?.[0];
-  const home = project ? '#/' + project.projectId : '#/';
+  const navigating = useRef(false);
+  const {projectId, kind, id, workId} = readRoute(path);
+  const state = useResource('projects/'+revision, projects);
+  const available = state.error ? undefined : state.data ?? lastProjects;
+  const project = projectId ? available?.find(row => row.projectId === projectId) : available?.[0];
+  const projectKey = project?.projectId ?? '';
+  const section = navSection(kind);
   const creating = kind === 'create-project';
+  const back = recordBack(projectKey, kind, path.split('/')[1] === 'surveys', id, workId);
+  useEffect(() => {if (state.data) setLastProjects(state.data);}, [state.data]);
+
   useEffect(() => {
     const changed = () => {
+      navigating.current = true;
       setPath(readPath());
       setMobileMenu(false);
-      window.scrollTo(0, 0);
+      window.scrollTo(0,0);
     };
     const refresh = () => setRevision(value => value + 1);
     window.addEventListener('hashchange', changed);
@@ -74,77 +77,90 @@ export default function Workspace() {
       window.name = 'roadguardDockerSup';
       if (path) localStorage.setItem('rg-last-view', path);
     }
-    if (path) main.current?.focus({preventScroll: true});
-  }, [path]);
-  useEffect(() => {
-    if (!mobileMenu) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMobileMenu(false);
-        toggle.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', close);
-    rail.current?.querySelector('a')?.focus();
-    if (rail.current && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const animation = gsap.fromTo(rail.current, {x: -12, opacity: 0.6}, {x: 0, opacity: 1, duration: 0.17, clearProps: 'transform,opacity'});
-      return () => { animation.revert(); window.removeEventListener('keydown', close); };
+    const content = main.current;
+    if (!navigating.current || !content) return;
+    function focusTitle() {
+      const heading = content!.querySelector<HTMLElement>('h1');
+      if (!heading) return false;
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+      return true;
     }
-    return () => window.removeEventListener('keydown', close);
-  }, [mobileMenu]);
-  function compactRail() {
-    localStorage.setItem('rg-sup-rail', compact ? 'expanded' : 'compact');
-    setCompact(!compact);
+    navigating.current = false;
+    if (focusTitle()) return;
+    const observer = new MutationObserver(() => {if (focusTitle()) observer.disconnect();});
+    observer.observe(content, {childList:true, subtree:true});
+    return () => observer.disconnect();
+  }, [path]);
+
+  function toggleRail(value: boolean) {
+    localStorage.setItem('rg-sup-rail', value ? 'compact' : 'expanded');
+    setCompact(value);
   }
-  return <div className={'supWorkspace' + (compact ? ' railCompact' : '')}>
-    <a href="#sup-main" className="supSkip" onClick={event => { event.preventDefault(); main.current?.focus(); }}>Đến nội dung chính</a>
-    <button ref={toggle} className="supMobileMenu secondary" aria-controls="sup-rail" aria-expanded={mobileMenu} onClick={() => setMobileMenu(value => !value)}><Menu size={18}/> Điều hướng</button>
-    {mobileMenu && <button className="supShade" aria-label="Đóng điều hướng" onClick={() => {setMobileMenu(false);toggle.current?.focus();}}/>}
-    <aside ref={rail} id="sup-rail" className={'supRail' + (mobileMenu ? ' isOpen' : '')}>
-      <nav aria-label="Điều hướng Sup">
-        {navigation.map(group => <div className="supNavGroup" key={group.title}>
-          <p>{group.title}</p>
-          {group.items.map(([key, label, Icon]) => <a key={key} aria-label={label} title={label}
-            href={key ? home + '/' + key : home} aria-current={(kind || '') === key ? 'page' : undefined}>
-            <Icon size={18} aria-hidden="true"/><span>{label}</span>
-          </a>)}
-        </div>)}
-      </nav>
-      <button className="supCollapse" onClick={compactRail} aria-label={compact ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng'}>
-        {compact ? <PanelLeftOpen size={20}/> : <PanelLeftClose size={20}/>}<span>Thu gọn</span>
-      </button>
-    </aside>
-    <main id="sup-main" tabIndex={-1} ref={main} className="page liveWork">
-      <div className="heading supPageHeading">
-        {kind ? <a className="supBack" href={home} aria-label="Về lịch giám sát"><ArrowLeft size={17} aria-hidden="true"/>Lịch giám sát</a> : <h1>Lịch giám sát</h1>}
-        <div className="supPageActions">
-        {state.data?.length ? <label>Dự án<select value={project?.projectId || ''} onChange={event => {location.hash = '/' + event.target.value;}}>
-          {!project && <option value="">Chọn dự án</option>}
-          {state.data.map(p => <option key={p.projectId} value={p.projectId}>{p.name} · {p.projectCode}</option>)}
-        </select></label> : null}
-        {!kind && location.port === '4177' && <a className="primary supCreateProject" href="#//create-project"><FolderPlus size={18} aria-hidden="true"/>Tạo dự án</a>}
+
+  return <div className={'supWorkspace'+(compact ? ' railCompact' : '')}>
+    <a href="#sup-main" className="supSkip" onClick={event=>{event.preventDefault(); main.current?.focus();}}>Đến nội dung chính</a>
+    <SupervisorNav project={projectKey} section={section} compact={compact} toggleCompact={toggleRail}/>
+    <div className="supWorkspaceBody">
+      <header className="supAccountBar">
+        <div className="supHeaderStart">
+          <button ref={toggle} type="button" className="supMobileMenu supIconButton"
+            aria-controls="sup-mobile-nav" aria-expanded={mobileMenu} aria-label="Mở điều hướng" onClick={()=>setMobileMenu(true)}>
+            <Menu size={21} aria-hidden="true"/>
+          </button>
+          <a className="supMobileBrand" href={workspaceHref(projectKey)}><Route size={20} aria-hidden="true"/>RoadGuard</a>
+          {available?.length ? <label className="supProjectPicker">
+            <span>Dự án</span>
+            <select value={projectKey} onChange={event=>{location.hash=workspaceHref(event.target.value, section);}}>
+              {!project && <option value="">Chọn dự án</option>}
+              {available.map(row=><option key={row.projectId} value={row.projectId}>{row.name} · {row.projectCode}</option>)}
+            </select>
+          </label> : null}
         </div>
-      </div>
-      {message(state) && <p role="status">{message(state)}</p>}
-      {state.data && !project && !creating && <p>Dự án chưa có hoặc ngoài phạm vi của bạn.</p>}
-      <Suspense fallback={<p role="status">Đang mở hồ sơ…</p>}>
-        {creating ? location.port==='4177' ? <ProjectForm created={id=>{setRevision(value=>value+1);location.hash='/'+id+'/project';}}/> : <p role="status">Chức năng tạo dự án chưa khả dụng.</p>
-          : project && (!kind ? <Agenda key={project.projectId} project={project.projectId}/>
-          : kind === 'project' ? <ProjectDetails key={project.projectId} project={project}/>
-          : kind === 'repairs' ? <Repairs project={project.projectId} pack={id} id={workId}/>
-          : kind === 'geometry' ? <Geometry key={project.projectId} project={project.projectId}/>
-          : kind === 'coverage' ? <RoadCoverage project={project.projectId}/>
-          : kind === 'cases' ? <Cases project={project.projectId} caseId={id}/>
-          : kind === 'notifications' ? <Inbox project={project.projectId} id={id}/>
-          : kind === 'duties' ? <Duties key={project.projectId} project={project.projectId}/>
-          : kind === 'lifecycle' ? <Lifecycle project={project.projectId}/>
-          : kind === 'reports' ? <Reports key={project.projectId} project={project.projectId}/>
+        <div className="supAccount">
+          <a className="supIconButton supBell" href={workspaceHref(projectKey,'notifications')} aria-label="Thông báo"
+            aria-current={kind==='notifications'?'page':undefined} title="Thông báo"><Bell size={20} aria-hidden="true"/></a>
+          <span className="supAccountName" title={displayName}>{displayName}</span>
+          <button type="button" className="supIconButton" aria-label="Đăng xuất" title="Đăng xuất" onClick={signOut}>
+            <LogOut size={18} aria-hidden="true"/>
+          </button>
+        </div>
+      </header>
+      {error && <p className="supShellError" role="alert">{error}</p>}
+      {mobileMenu && <SupervisorNavDrawer project={projectKey} section={section} trigger={toggle} onClose={()=>setMobileMenu(false)}/>}
+      <main id="sup-main" tabIndex={-1} ref={main} className="page liveWork">
+        {back && <a className="supBack" href={back.href} aria-label={back.aria}>
+          <ArrowLeft size={17} aria-hidden="true"/>{back.label}
+        </a>}
+        {!available && <ResourceState state={state} loading="Đang tải dự án…"/>}
+        {available && !project && !creating && kind!=='notifications' &&
+          <EmptyState title={available.length ? 'Dự án này ngoài phạm vi của bạn.' : 'Chưa có dự án trong phạm vi của bạn.'}>
+            {available.length ? 'Chọn một dự án trong danh sách ở đầu trang.'
+              : location.port==='4177' ? <a href="#/projects/new">Tạo dự án</a> : undefined}
+          </EmptyState>}
+        <Suspense fallback={<LoadingState label="Đang mở hồ sơ…"/>}>
+          {creating ? location.port==='4177'
+            ? <ProjectForm created={id=>{setRevision(value=>value+1);location.hash=workspaceHref(id,'project');}}/>
+            : <EmptyState title="Chức năng tạo dự án chưa khả dụng."/>
+          : kind === 'notifications' ? <Inbox project={projectKey} id={id}/>
+          : project && (!kind ? <Agenda key={projectKey} project={projectKey}/>
+          : kind === 'project' ? <ProjectDetails key={projectKey} project={project}/>
+          : kind === 'repairs' ? <Repairs key={projectKey} project={projectKey} pack={id} id={workId}/>
+          : kind === 'geometry' ? <Geometry key={projectKey} project={projectKey}/>
+          : kind === 'coverage' ? <RoadCoverage key={projectKey} project={projectKey}/>
+          : kind === 'cases' ? <Cases key={projectKey} project={projectKey} caseId={id}/>
+          : kind === 'duties' ? <Duties key={projectKey} project={projectKey}/>
+          : kind === 'lifecycle' ? <Lifecycle project={projectKey}/>
+          : kind === 'reports' ? <Reports key={projectKey} project={projectKey}/>
           : kind === 'drones' ? <Drones/>
-          : kind === 'dataset' && id ? <Analysis project={project.projectId} dataset={id} workId={workId}/>
-          : ['plan', 'field', 'survey'].includes(kind) && id ? <Detail key={kind + id + workId} kind={kind} id={id} project={project.projectId}/>
-          : <p>Không tìm thấy hồ sơ.</p>)}
-      </Suspense>
-      <TestSteps project={project?.projectId}/>
-    </main>
+          : kind === 'personnel' ? <Personnel key={projectKey} project={projectKey}/>
+          : kind === 'surveys' ? <SurveyIndex key={projectKey} project={projectKey}/>
+          : kind === 'dataset' && id ? <Analysis project={projectKey} dataset={id} workId={workId}/>
+          : ['plan','field','survey'].includes(kind) && id ? <Detail key={kind+id} kind={kind} id={id} project={projectKey}/>
+          : <EmptyState title="Không tìm thấy hồ sơ.">Chọn một chức năng từ thanh điều hướng.</EmptyState>)}
+        </Suspense>
+        {localTools && <Suspense><TestSteps project={project?.projectId}/></Suspense>}
+      </main>
+    </div>
   </div>;
 }

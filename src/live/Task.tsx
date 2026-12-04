@@ -1,25 +1,101 @@
+import {useRef} from 'react';
+import {ArrowRight, Film, Plane} from 'lucide-react';
 import {request,pages} from './http';
-import {useResource,message,dateTime} from './resource';
-import {projectRoot,taskLabel,type Task,type Plan,type Dataset} from './schedule';
-export default function Detail({project,kind,id}:{project:string,kind:string,id:string}){
- const field=kind==='field',plan=kind==='plan';
- const path=plan?'/survey-plans/'+id:field?projectRoot(project)+'/field-inspection-tasks/'+id:'/survey-tasks/'+id;
- const detail=useResource(path+project,async signal=>{
-   const row=await request<Task&Plan>(path,{signal});
-   if(row.projectId!==project)throw Error('Hồ sơ thuộc dự án khác');return row;
- });
- const data=detail.data;
- return <section className="stack panel"><h1>{plan?'Kế hoạch bay':field?'Nhiệm vụ hiện trường':data?taskLabel(data):'Nhiệm vụ khảo sát'}</h1>
- {message(detail)&&<p role="status">{message(detail)}</p>}{data&&<>
- <dl><dt>{plan?'Mã kế hoạch':'Mã nhiệm vụ'}</dt><dd>{id}</dd><dt>Trạng thái</dt><dd>{data.status}</dd>
- <dt>{plan?'Giờ bay dự kiến':'Hạn hoàn thành'}</dt><dd>{dateTime(plan?data.plannedAt:data.dueAt)}</dd>
- {data.instructions&&<><dt>Hướng dẫn</dt><dd>{data.instructions}</dd></>}</dl>
- {plan&&data.occurrences?.map(o=><p key={o.id}>{dateTime(o.plannedStartAt)} · {o.status}</p>)}
- {!field&&!plan&&<Datasets project={project} task={id}/>}</>}</section>;
+import {useResource,dateTime} from './resource';
+import {EmptyState,ResourceState} from './ResourceState';
+import {ShortId,StatusPill} from './RecordMeta';
+import {statusLabel} from './labels';
+import {useCardEntrance} from './motion';
+import {projectRoot,surveys,taskLabel,type Task,type Plan,type Dataset} from './schedule';
+import {workspaceHref} from './navigation';
+import './Task.scss';
+
+export function SurveyIndex({project}: {project: string}) {
+  const state = useResource(project, signal => surveys(project, signal));
+  const scope = useRef<HTMLDivElement>(null);
+  useCardEntrance(scope, state.data);
+  return <section className="stack supTasks">
+    <header className="supFeatureTitle">
+      <h1>Nhiệm vụ khảo sát</h1>
+      {state.data && <p>{state.data.length} nhiệm vụ</p>}
+    </header>
+    <ResourceState state={state} loading="Đang tải nhiệm vụ khảo sát…"/>
+    {state.data?.length === 0 && <EmptyState title="Chưa có nhiệm vụ khảo sát.">
+      Nhiệm vụ sẽ xuất hiện khi quản lý dự án phân công chuyến bay.
+    </EmptyState>}
+    <div className="supTaskList" ref={scope}>
+      {state.data?.map(task => <article className="panel supTaskCard" key={task.id} data-card-enter>
+        <header><h2><Plane size={18} aria-hidden="true"/>{taskLabel(task)}</h2><StatusPill>{statusLabel(task.status)}</StatusPill></header>
+        <dl className="supTaskFacts">
+          <div><dt>Người điều khiển</dt><dd>{task.operatorDisplayName ?? 'Chưa có thông tin'}</dd></div>
+          <div><dt>Hạn hoàn thành</dt><dd>{dateTime(task.dueAt)}</dd></div>
+          <div><dt>Mã nhiệm vụ</dt><dd><ShortId value={task.id} label="mã nhiệm vụ"/></dd></div>
+        </dl>
+        <a className="secondary supTaskLink" href={workspaceHref(project,'surveys/'+task.id)}>Mở nhiệm vụ <ArrowRight size={16} aria-hidden="true"/></a>
+      </article>)}
+    </div>
+  </section>;
 }
-function Datasets({project,task}:{project:string,task:string}){
- const state=useResource(task,signal=>pages<Dataset>('/survey-tasks/'+task+'/datasets',signal));
- return <section><h2>Các lượt nộp video</h2>{message(state)&&<p role="status">{message(state)}</p>}
- {state.data?.map(d=><a data-testid="dataset" key={d.id} className="rowbtn" href={'#/'+project+'/dataset/'+d.id}>Lượt {d.versionNo} · {dateTime(d.submittedAt)} · {d.integrityStatus}</a>)}
- {state.data?.length===0&&<p>Operator chưa nộp video.</p>}</section>;
+
+export default function Detail({project,kind,id}: {project:string;kind:string;id:string}) {
+  const field = kind === 'field';
+  const plan = kind === 'plan';
+  const path = plan ? '/survey-plans/'+id : field ? projectRoot(project)+'/field-inspection-tasks/'+id : '/survey-tasks/'+id;
+  const detail = useResource(path+project, async signal => {
+    const row = await request<Task & Plan>(path,{signal});
+    if (row.projectId !== project) throw Error('Hồ sơ thuộc dự án khác.');
+    return row;
+  });
+  const operators = useResource(!field && !plan ? project : '', signal => field || plan ? Promise.resolve([]) : surveys(project,signal));
+  const data = detail.data;
+  const operator = data?.operatorDisplayName || operators.data?.find(task => task.id === id)?.operatorDisplayName;
+  const recordLabel = plan ? 'Mã kế hoạch' : 'Mã nhiệm vụ';
+  return <section className="stack supTasks">
+    <header className="supFeatureTitle">
+      <h1>{plan ? 'Kế hoạch bay' : field ? 'Nhiệm vụ hiện trường' : data ? taskLabel(data) : 'Nhiệm vụ khảo sát'}</h1>
+    </header>
+    <ResourceState state={detail} loading="Đang tải hồ sơ…"/>
+    {data && <>
+      <article className="panel supTaskCard">
+        <header><h2>Thông tin {plan ? 'kế hoạch' : 'nhiệm vụ'}</h2><StatusPill>{statusLabel(data.status)}</StatusPill></header>
+        <dl className="supTaskFacts">
+          <div><dt>{recordLabel}</dt><dd><ShortId value={id} label={recordLabel.toLowerCase()}/></dd></div>
+          <div><dt>{plan ? 'Giờ bay dự kiến' : 'Hạn hoàn thành'}</dt><dd>{dateTime(plan ? data.plannedAt : data.dueAt)}</dd></div>
+          {!field && !plan && <div><dt>Người điều khiển</dt><dd>{operator ?? (operators.data === undefined && !operators.error ? 'Đang tải…' : data.operatorId
+            ? <ShortId value={data.operatorId} label="mã nhân sự"/> : 'Chưa có thông tin')}</dd></div>}
+          {field && data.taskCode && <div><dt>Mã hiện trường</dt><dd>{data.taskCode}</dd></div>}
+        </dl>
+        {data.instructions && <p className="supTaskInstructions">{data.instructions}</p>}
+      </article>
+      {plan && data.occurrences?.length ? <section className="panel supTaskCard">
+        <h2>Các lượt trong kế hoạch</h2>
+        <ul className="supTaskOccurrences">{data.occurrences.map(row => <li key={row.id}>
+          <span>{dateTime(row.plannedStartAt)}</span><StatusPill>{statusLabel(row.status)}</StatusPill>
+        </li>)}</ul>
+      </section> : null}
+      {!field && !plan && <Datasets project={project} task={id}/>}
+    </>}
+  </section>;
+}
+
+function Datasets({project,task}: {project:string;task:string}) {
+  const state = useResource(task,signal => pages<Dataset>('/survey-tasks/'+task+'/datasets',signal));
+  return <section className="stack supTaskDatasets">
+    <h2>Các lượt nộp video</h2>
+    <ResourceState state={state} loading="Đang tải lượt nộp video…"/>
+    {state.data?.length === 0 && <EmptyState title="Chưa có lượt nộp video.">
+      Video sẽ xuất hiện sau khi người điều khiển nộp dữ liệu chuyến bay.
+    </EmptyState>}
+    {state.data?.map(dataset => <article className="panel supTaskCard" key={dataset.id}>
+      <header><h3><Film size={18} aria-hidden="true"/>Lượt nộp {dataset.versionNo}</h3>
+        <StatusPill>{statusLabel(dataset.integrityStatus)}</StatusPill></header>
+      <dl className="supTaskFacts">
+        <div><dt>Thời điểm nộp</dt><dd>{dateTime(dataset.submittedAt)}</dd></div>
+        <div><dt>Mã lượt nộp</dt><dd><ShortId value={dataset.id} label="mã lượt nộp"/></dd></div>
+      </dl>
+      <a data-testid="dataset" className="primary supTaskLink" href={workspaceHref(project,'dataset/'+dataset.id)}>
+        Xem video &amp; phân tích AI <ArrowRight size={16} aria-hidden="true"/><span className="supSrOnly"> →</span>
+      </a>
+    </article>)}
+  </section>;
 }

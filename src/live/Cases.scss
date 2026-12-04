@@ -1,0 +1,11 @@
+.cases .recordCard h2 { display: flex; align-items: center; gap: 7px; }
+.cases .recordCard h2 svg { color: var(--accent); flex-shrink: 0; }
+.caseDetail .recordCard { gap: 9px; }
+.caseSupplement, .casePhotoGroup { display: grid; gap: 6px; }
+.caseSupplement { border-top: 1px solid var(--line); padding-top: 8px; }
+.casePhoto { display: grid; gap: 5px; justify-items: start; }
+.casePhoto figcaption { color: var(--muted); font-size: 13px; }
+.caseImageButton { display: block; width: 100%; padding: 0; }
+.caseImageButton img { display: block; }
+.caseCandidates { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 9px; padding: 9px; }
+.caseCandidates h4 { margin: 0; }

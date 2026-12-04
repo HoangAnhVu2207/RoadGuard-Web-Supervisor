@@ -1,33 +1,34 @@
 import {expect,test} from '@playwright/test';
-import {demoAccounts,openSupervisor} from '../tools/test-profile.mjs';
+import {demoAccounts,openModule,openSupervisor} from '../tools/test-profile.mjs';
 
 test('Phản ánh, thông báo, nghĩa vụ và công cụ Sup đọc API Web đúng phạm vi',async({page})=>{
   await openSupervisor(page,await demoAccounts());
-  for(const [nav,heading,path] of [
-    ['Phản ánh','Phản ánh','/cases'],
+  for(const [nav,heading,path,group] of [
+    ['Phản ánh','Phản ánh','/cases','Giám sát & hiện trường'],
     ['Thông báo','Thông báo','/notifications'],
-    ['Nghĩa vụ','Nghĩa vụ và thời hạn','/clocks'],
-    ['Vòng đời dự án','Vòng đời dự án','/lifecycle'],
-    ['Phạm vi tuyến','Phạm vi tuyến','/road-coverage'],
-    ['Báo cáo','Báo cáo dự án','/reports/summary'],
-    ['Thiết bị bay','Thiết bị bay','/drones'],
+    ['Nghĩa vụ','Nghĩa vụ và thời hạn','/clocks','Kỹ thuật & hạ tầng tuyến'],
+    ['Vòng đời dự án','Vòng đời dự án','/lifecycle','Quản trị dự án'],
+    ['Phạm vi tuyến','Phạm vi tuyến','/road-coverage','Kỹ thuật & hạ tầng tuyến'],
+    ['Báo cáo','Báo cáo dự án','/reports/summary','Quản trị dự án'],
+    ['Thiết bị bay','Thiết bị bay','/drones','Nguồn lực & hệ thống'],
   ]){
     const receipt=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith(path)&&response.request().method()==='GET');
-    await page.getByRole('link',{name:nav,exact:true}).click();
+    if(group) await openModule(page,nav,group);
+    else await page.getByRole('link',{name:nav,exact:true}).click();
     expect((await receipt).status()).toBe(200);
     await expect(page.getByRole('heading',{name:heading,exact:true})).toBeInViewport();
   }
   await page.getByRole('combobox',{name:'Trạng thái'}).selectOption('ACTIVE');
-  await expect(page.getByText('Đang sử dụng · Checklist', {exact:false}).first()).toBeVisible();
+  await expect(page.locator('.supStatus').filter({hasText:/^Đang sử dụng$/}).first()).toBeVisible();
 });
 
 test('Sup đăng ký thiết bị rồi cập nhật phiên bản và đọc lại',async({page})=>{
   await openSupervisor(page,await demoAccounts());
-  await page.getByRole('link',{name:'Thiết bị bay',exact:true}).click();
+  await openModule(page,'Thiết bị bay','Nguồn lực & hệ thống');
   await page.getByRole('button',{name:'Thêm thiết bị'}).click();
   const serial='SUP-WEB-'+Date.now();
   await page.getByLabel('Số sê-ri').fill(serial);
-  await page.getByLabel('Model').fill('DJI kiểm thử');
+  await page.getByLabel('Mẫu thiết bị').fill('DJI kiểm thử');
   await page.getByLabel('Tình trạng').selectOption('MAINTENANCE');
   await page.getByLabel('Lý do thay đổi').fill('Kiểm thử danh mục thiết bị trên Docker');
   const created=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/drones'&&response.request().method()==='POST');
@@ -48,7 +49,7 @@ test('Sup đăng ký thiết bị rồi cập nhật phiên bản và đọc l�
 
 test('Báo cáo Sup mở nguồn chỉ số và dòng thời gian',async({page})=>{
   await openSupervisor(page,await demoAccounts());
-  await page.getByRole('link',{name:'Báo cáo',exact:true}).click();
+  await openModule(page,'Báo cáo','Quản trị dự án');
   const items=page.waitForResponse(res=>new URL(res.url()).pathname.endsWith('/reports/items'));
   await page.getByRole('combobox',{name:'Chỉ số'}).selectOption('surveyTasksByStatus');
   expect((await items).status()).toBe(200);
@@ -93,7 +94,7 @@ test('Sup xuất PDF từ hạng mục sửa chữa đã xác nhận',async({pag
 
 test('Lịch Sup có hàng duyệt, thanh điều hướng thu gọn và khôi phục bộ lọc khi quay lại',async({page})=>{
   await openSupervisor(page,await demoAccounts());
-  await expect(page.getByRole('heading',{name:'Cần duyệt',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/^Cần duyệt/})).toBeVisible();
   const menu=page.getByRole('button',{name:'Thu gọn thanh điều hướng'});
   await menu.click();
   await expect(page.getByRole('button',{name:'Mở thanh điều hướng'})).toBeVisible();
@@ -111,7 +112,7 @@ for(const width of [390,768,1440]){
   test('Không tràn ngang lịch tại '+width+' px',async({page},info)=>{
     await page.setViewportSize({width,height:890});
     await openSupervisor(page,await demoAccounts());
-    await expect(page.getByRole('heading',{name:'Cần duyệt',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:/^Cần duyệt/})).toBeVisible();
     const overflows=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
     expect(overflows).toBe(false);
     await page.screenshot({path:info.outputPath('lich-'+width+'.png'),fullPage:true});
@@ -131,7 +132,7 @@ for (const dataset of djiDatasets) {
     await page.goto('/#/'+gpsProject+'/dataset/'+dataset.id);
     const candidateResponse = page.waitForResponse(response => response.url().includes('/ai-candidates/'));
     const trackResponse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/telemetry'));
-    await page.getByRole('link',{name:/Xem lượt phân tích.*Ingested/}).first().click();
+    await page.locator('.analysisRun').filter({hasText:'Đã phân tích'}).getByRole('link',{name:'Xem lượt phân tích'}).first().click();
 
     const candidateResult = await candidateResponse;
     const trackResult = await trackResponse;
@@ -143,28 +144,43 @@ for (const dataset of djiDatasets) {
     expect(track.attemptId).toBe(candidate.attemptId);
     expect(track.sourceVideoFileId).toBe(candidate.sourceVideoFileId);
     expect(track.positionMeaning).toBe('DRONE_REFERENCE_NOT_GROUND_LOCATION');
-    const gps = page.getByText(/^GPS drone/);
+    const gps = page.getByTestId('detection-gps');
     if (dataset.measured) {
       expect(track.measuredTelemetryStatus).toBe('EMBEDDED_SRT');
       const cue = track.intervals.find((row:{startMs:number;endMs:number}) =>
         row.startMs <= candidate.timestampMs && candidate.timestampMs < row.endMs);
       expect(cue).toBeDefined();
-      await expect(gps).toHaveText('GPS drone · '+cue.latitude.toFixed(6)+', '+cue.longitude.toFixed(6));
+      await expect(gps).toHaveText(''+cue.latitude.toFixed(6)+', '+cue.longitude.toFixed(6));
     } else {
       expect(track.measuredTelemetryStatus).toBe('MISSING_TELEMETRY');
       expect(track.intervals).toHaveLength(0);
-      await expect(gps).toHaveText('GPS drone · Chưa có GPS đo được cho lượt này');
+      await expect(gps).toHaveText('Chưa có GPS đo được cho lượt này');
     }
     const photo = page.getByRole('img',{name:'Ảnh phát hiện AI',exact:true});
     await expect.poll(()=>photo.evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBeGreaterThan(0);
     await expect(photo).toHaveAttribute('data-detection',candidate.detectionId);
 
-    const overlay = page.locator('.sourceFrame i');
+    const overlay = page.getByTestId('frame-detection-box').locator('rect');
     await expect(overlay).toBeVisible();
+    const box = candidate.boundingBox;
+    const position = await overlay.evaluate(rect => {
+      const image = rect.closest('.sourceFrame')!.querySelector('img')!;
+      const imageRect = image.getBoundingClientRect();
+      const boxRect = rect.getBoundingClientRect();
+      const scale = Math.min(imageRect.width/image.naturalWidth,imageRect.height/image.naturalHeight);
+      const width = image.naturalWidth*scale;
+      const height = image.naturalHeight*scale;
+      return {
+        x:(boxRect.left-imageRect.left-(imageRect.width-width)/2)/width,
+        y:(boxRect.top-imageRect.top-(imageRect.height-height)/2)/height,
+      };
+    });
+    expect(position.x).toBeCloseTo(box.x,3);
+    expect(position.y).toBeCloseTo(box.y,3);
     const open = page.getByRole('button',{name:'Mở ảnh lớn'});
     await open.click();
     const dialog = page.getByRole('dialog',{name:'Ảnh phát hiện AI'});
-    await expect(dialog.locator('.sourceFrame i')).toBeVisible();
+    await expect(dialog.getByTestId('frame-detection-box').locator('rect')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();
   });

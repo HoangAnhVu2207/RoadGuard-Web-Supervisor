@@ -1,7 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
 import {errorText,request,writeJson} from './http';
-import {dateTime,message,useResource} from './resource';
+import {dateTime,useResource} from './resource';
+import {EmptyState,ResourceState} from './ResourceState';
+import {ShortId,StatusPill} from './RecordMeta';
+import {defectName,metricLabel,reasonLabel,statusLabel} from './labels';
 import './Records.scss';
+import './ReportDetails.scss';
 
 type Item = {id:string;type:string;status?:string;band?:string};
 type Event = {eventId:string;action:string;occurredAt:string;actorDisplay?:string;summary:string};
@@ -19,13 +23,16 @@ export function ReportDetails({project,query,detail}:{project:string;query:URLSe
   const state=useResource(path,signal=>request<Rows>(path,{signal}));
   const data=state.data;
   return <section className="recordCard stack">
-    <h2>{timeline?'Dòng thời gian':detail}</h2>
-    {message(state)&&<p role="status">{message(state)}</p>}
-    {data?.items.length===0&&<p>Chưa có mục trong kỳ đã chọn.</p>}
-    {data?.availability.reasonCodes.length ? <p>{data.availability.reasonCodes.join(' · ')}</p> : null}
+    <h3>{timeline?'Dòng thời gian':metricLabel(detail)}</h3>
+    <ResourceState state={state} loading="Đang tải dữ liệu đối chiếu…"/>
+    {data?.items.length===0&&<EmptyState title="Chưa có mục trong kỳ đã chọn."/>}
+    {data?.availability.reasonCodes.length ? <p>{data.availability.reasonCodes.map(reasonLabel).join(' · ')}</p> : null}
     {data?.items.map(row=>'eventId' in row?
-      <p key={row.eventId}>{dateTime(row.occurredAt)} · {row.actorDisplay||'Chưa có tên'} · {row.summary||row.action}</p>:
-      <p key={row.id}>{row.type} · {row.id} {row.status&&' · '+row.status} {row.band&&' · '+row.band}</p>)}
+      <p className="reportDetailsRow" key={row.eventId}>{dateTime(row.occurredAt)} · {row.actorDisplay || 'Chưa có tên'} · {row.summary || statusLabel(row.action)}</p>:
+      <div className="recordFacts reportDetailsRow" key={row.id}>
+        <ShortId value={row.id}/>{row.status && <StatusPill>{statusLabel(row.status)}</StatusPill>}
+        {row.band && <span>{defectName(row.band)}</span>}
+      </div>)}
     <div className="recordActions">
       <button className="secondary" disabled={!cursors.length} onClick={()=>setCursors(values=>values.slice(0,-1))}>Trang trước</button>
       <button className="secondary" disabled={!data?.nextCursor} onClick={()=>setCursors(values=>[...values,data!.nextCursor!])}>Trang sau</button>
@@ -74,14 +81,14 @@ export function ReportExport({project,repairItem}:{project:string;repairItem:str
     finally{setSaving(false);}
   }
   const downloading=job?.status==='SUCCEEDED'&&!!job.expiresAt&&Date.parse(job.expiresAt)>Date.now();
-  return <section className="recordCard stack">
+  return <section className="recordCard stack reportExport">
     <h2>Xuất hồ sơ PDF</h2>
     <p>Hạng mục sửa chữa đang mở.</p>
     <div className="recordActions"><button className="primary" disabled={saving||!!(job&&!terminal.has(job.status))} onClick={create}>{saving?'Đang gửi…':'Tạo bản PDF'}</button>
       {error&&job&&!terminal.has(job.status)&&<button className="secondary" onClick={()=>{setError('');setWatch(value=>value+1);}}>Kiểm tra lại</button>}</div>
     {error&&<p role="alert">{error}</p>}
-    {job&&<p role="status">{job.status} · {job.completeness}{job.errorCode&&' · '+job.errorCode}</p>}
-    {job?.missingSections.length ? <p>{job.missingSections.join(' · ')}</p> : null}
+    {job&&<p role="status">{statusLabel(job.status)} · {statusLabel(job.completeness)}{job.errorCode&&' · '+reasonLabel(job.errorCode)}</p>}
+    {job?.missingSections.length ? <p>{job.missingSections.map(reasonLabel).join(' · ')}</p> : null}
     {job?.expiresAt&&<p>Hết hạn {dateTime(job.expiresAt)}</p>}
     {downloading&&<div className="recordActions">
       <a href={'/api/v1'+root+'/'+job.id+'/content'}>Tải PDF</a>

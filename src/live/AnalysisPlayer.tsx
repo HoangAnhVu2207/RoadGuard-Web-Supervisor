@@ -95,10 +95,12 @@ export function AnalysisPlayer({src,detection,label,onError}:{
     <div className="analysisPlayerStage" ref={stage}>
       <video ref={video} aria-label="Video khảo sát" controls playsInline preload="auto" src={src} onError={onError}/>
       {showBox&&<div className="analysisPlayerPicture" style={fit}>
-        <span className="analysisPlayerBox" aria-hidden="true" data-testid="video-detection-box"
-          style={{left:box.x*100+'%',top:box.y*100+'%',width:box.width*100+'%',height:box.height*100+'%'}}/>
+        <svg className="analysisPlayerBox" aria-hidden="true" data-testid="video-detection-box"
+          width="100%" height="100%" viewBox="0 0 1 1" preserveAspectRatio="none">
+          <rect x={box.x} y={box.y} width={box.width} height={box.height} vectorEffect="non-scaling-stroke"/>
+        </svg>
         {label&&<span className="analysisPlayerLabel" aria-hidden="true" data-testid="video-detection-label"
-          style={{left:'clamp(4px, '+box.x*100+'%, calc(100% - min(170px, 75%)))',top:'max(4px, calc('+box.y*100+'% - 26px))'}}>
+          data-side={box.y < .26 && box.x < .5 ? 'right' : 'left'}>
           {label}
         </span>}
       </div>}

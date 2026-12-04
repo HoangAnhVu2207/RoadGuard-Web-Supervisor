@@ -55,3 +55,12 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
  console.log('Web Sup Docker đã mở. Phiên thử dùng hồ sơ Chrome riêng trên máy này.');
  }catch(error){await context.close();throw error;}
 }
+
+
+export async function openModule(page,name,groupName){
+  const mobile=page.getByRole('button',{name:'Mở điều hướng',exact:true});
+  if(await mobile.isVisible()) await mobile.click();
+  const group=page.getByRole('button',{name:groupName,exact:true});
+  if(await group.getAttribute('aria-expanded')!=='true') await group.click();
+  await page.getByRole('link',{name,exact:true}).click();
+}

@@ -2,12 +2,12 @@
 .routeSummary h1, .routeSummary h2 { margin: 0; }
 .routeSummary button, .routeSummary h2, .routePanel h3 { display: flex; align-items: center; gap: 8px; }
 .routeSummary svg, .routePanel h3 svg { color: var(--accent); flex-shrink: 0; }
-.routeIdentity { padding: 12px 0; border-block: 1px solid var(--line); }
-.routeIdentity strong, .routeSegments h3 span { background: #fae8d7; border-radius: 24px; color: #7c371a; padding: 5px 10px; font-size: 12px; }
+.routeReview .routeIdentity { padding: 13px 15px; }
+.routeIdentityFacts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.routeSegments h3 span { background: #fae8d7; border-radius: 24px; color: #7c371a; padding: 5px 10px; font-size: 12px; }
 .routeReviewGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, .4fr); align-items: start; gap: 16px; }
 .routePanel, .routeSegments { min-width: 0; padding: clamp(12px, 2vw, 20px); }
 .routeReadiness p { margin-top: 7px; color: var(--muted); font-size: 13px; }
-.routeEmpty { color: var(--muted); padding: 36px 18px; border-radius: 9px; background: #fbf4ea; }
 .segmentRail { display: flex; overflow-x: auto; gap: 5px; padding: 3px; }
 .segmentRail button {
   flex: 0 0 auto;
@@ -41,4 +41,3 @@
 @media (max-width: 1120px) {
   .routeReviewGrid { grid-template-columns: minmax(0, 1fr); }
 }
-

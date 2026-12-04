@@ -22,7 +22,7 @@ test('Docker · Sup tạo dự án, PM trình tuyến, Sup duyệt rồi PM giao
  await page.getByLabel('Tên dự án').fill('Kiểm thử tuyến '+code);
  await page.getByLabel('Mã dự án').fill(code);
  const pm=page.getByRole('option',{name:/pm-kenh-dong/i});await expect(pm).toHaveCount(1);
- await page.getByLabel('PM phụ trách').selectOption(await pm.getAttribute('value')||'');
+ await page.getByLabel('Quản lý dự án phụ trách').selectOption(await pm.getAttribute('value')||'');
  await page.getByLabel('Ngày bàn giao').fill('2026-01-01');
  await page.getByLabel('Ngày hết bảo hành').fill('2025-12-31');
  await page.getByLabel('PDF bàn giao').setInputFiles(process.env.RG_LOCAL_PDF || 'E:/RoadGuardTestsTemp/convergence-20261203/roadguard-anh02-unicode-sample.pdf');
@@ -46,7 +46,7 @@ test('Docker · Sup tạo dự án, PM trình tuyến, Sup duyệt rồi PM giao
  await actor.locator('#route-code').fill('R-'+code);
  await actor.locator('#route-file').setInputFiles({name:'road.geojson',mimeType:'application/geo+json',buffer:Buffer.from(JSON.stringify({type:'LineString',coordinates:[[106.1,10.1],[106.101,10.101],[106.102,10.1015]]}))});
  const {draftId}=await submit('draft-route','/submit');await expect(actor.locator('#survey-status')).toContainText('Đã gửi');
- await page.goto(supOrigin+'/#/'+projectId+'/geometry');await expect(page.getByText(/SUBMITTED/)).toBeVisible();
+ await page.goto(supOrigin+'/#/'+projectId+'/geometry');await expect(page.getByText('Chờ giám sát duyệt',{exact:true})).toBeVisible();
  if(process.env.RG_PREPARE_ROUTE==='1'){
    console.log('LOCAL_PROJECT='+projectId+' DRAFT='+draftId+' SUP_REVIEW='+page.url());
    return;
@@ -55,7 +55,7 @@ test('Docker · Sup tạo dự án, PM trình tuyến, Sup duyệt rồi PM giao
  const approved=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/'+draftId+'/confirm'));
  await page.getByRole('button',{name:'Xác nhận tim tuyến'}).click();const res=await approved;
  expect(res.status(),(await res.text()).slice(0,350)).toBeLessThan(300);
- await page.reload();await expect(page.getByText(/CONFIRMED/)).toBeVisible();
+ await page.reload();await expect(page.getByText('Đã xác nhận',{exact:true})).toBeVisible();
  await role('PM','publish-segments',projectId);await submit('publish-segments','/publish');
  await expect(actor.locator('#survey-status')).toContainText('Đã công bố');
  const operator=actor.locator('#eligible-operator option').filter({hasText:/operator-kenh-dong/i});await expect(operator).toHaveCount(1);

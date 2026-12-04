@@ -7,7 +7,6 @@ import './live.scss';
 import Workspace from './Workspace';
 import {clearAgenda} from './Agenda';
 import {SupervisorLogin} from './SupervisorLogin';
-import {LogOut, Route} from 'lucide-react';
 
 function signInMessage(error: unknown) {
   if (error instanceof ApiError) {
@@ -27,15 +26,6 @@ function Supervisor(){
   }
   async function signOut(){try{await logout();clearAgenda();localStorage.removeItem('rg-last-view');setUser(null);setError('');location.hash='';}catch(e){setError(errorText(e));}}
   if(!user)return <SupervisorLogin loading={loading} signingIn={signingIn} error={error} onSubmit={signIn}/>;
-  return <>
-    <header className="supAccountBar">
-      <a href="#/" className="supWordmark"><Route size={21} aria-hidden="true"/><strong>RoadGuard</strong></a>
-      <div className="supAccount">
-        <div className="supAccountName"><strong>{user.displayName}</strong></div>
-        <button type="button" aria-label="Đăng xuất" title="Đăng xuất" onClick={signOut}><LogOut size={18} aria-hidden="true"/></button>
-      </div>
-    </header>
-    {error && <p className="supShellError" role="alert">{error}</p>}<Workspace/>
-  </>;
+  return <Workspace displayName={user.displayName} signOut={signOut} error={error}/>;
 }
 createRoot(document.getElementById('root')!).render(<Supervisor/>);

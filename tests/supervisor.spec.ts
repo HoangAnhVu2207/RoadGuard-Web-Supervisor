@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openModule} from '../tools/test-profile.mjs';
 
 async function openWorkspace(page:import('@playwright/test').Page, projectId?:string){
   await page.goto('/');
@@ -18,7 +19,8 @@ test('Dự án → lịch tuần → nhiệm vụ thật → tải lại → qua
   await expect(entry).toBeVisible({timeout:12000});const link=await entry.getAttribute('href');
   await entry.click();await expect(page).toHaveURL(new RegExp(link!.slice(1)+'$'));
   await expect(page.getByText('Mã nhiệm vụ',{exact:true})).toBeVisible();
-  await page.reload();await expect(page.getByText(link!.split('/').pop()!,{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Sao chép mã nhiệm vụ #'+link!.split('/').pop()!.slice(0,4)})).toBeVisible();
   await page.goBack();await expect(page.getByRole('combobox',{name:'Dự án'})).toBeVisible();
   await page.getByRole('button',{name:'Đăng xuất'}).click();
 });
@@ -31,11 +33,11 @@ test('Từ nhiệm vụ đến dataset, ảnh lỗi AI và chuyển phát hiện
     await page.getByTestId('survey-task').first().click();await page.getByTestId('dataset').first().click();
   }
   await page.getByRole('link',{name:/Xem lượt phân tích/}).first().click();
-  await expect(page.getByText(/^GPS drone/)).toBeVisible();
-  const openMap=page.getByRole('button',{name:'Xem vị trí drone trên bản đồ'});
+  await expect(page.getByTestId('detection-gps')).toBeVisible();
+  const openMap=page.getByRole('button',{name:'Xem vị trí thiết bị bay trên bản đồ'});
   if(await openMap.isVisible()){
     await openMap.click();
-    const map=page.getByRole('region',{name:'Bản đồ vị trí drone'});
+    const map=page.getByRole('region',{name:'Bản đồ vị trí thiết bị bay'});
     await expect(map).toHaveAttribute('data-ready','true',{timeout:20000});
     await expect(map.locator('.maplibregl-marker')).toBeVisible();
     await page.getByRole('button',{name:'Đóng bản đồ'}).click();
@@ -63,10 +65,12 @@ test('Từ nhiệm vụ đến dataset, ảnh lỗi AI và chuyển phát hiện
   await page.getByRole('button',{name:'Đăng xuất'}).click();
 });
 test('Đọc bản trình và chọn đoạn tuyến',async({page})=>{
- await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);await page.getByRole('link',{name:'Tuyến và đoạn'}).click();
+ await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
+ await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
  await expect(page.getByRole('heading',{name:'Tuyến và đoạn'})).toBeVisible();
  const map = page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'});
- const missingMap = page.getByText('Chưa có tọa độ WGS84 để hiển thị tuyến trên bản đồ.');
+ const missingMap = page.getByText('Chưa có tọa độ WGS84.',{exact:true})
+   .or(page.getByText('Tuyến đang dùng hình học minh họa.',{exact:true}));
  const first=page.getByRole('button',{name:/^Đoạn 1 ·/});await first.click();
  await expect(missingMap.or(map)).toBeVisible();
  if(await map.isVisible()){
@@ -85,25 +89,27 @@ test('MapLibre vẽ tuyến và đánh dấu đoạn có tọa độ WGS84 ở '
   const line={type:'LineString',coordinates:[...spans[0],...spans[1].slice(1)]};
   await page.route('**/api/v1/projects/**/versions/**/geometry',async route=>{
     const response=await route.fetch();
-    await route.fulfill({response,json:{...await response.json(),wgs84Centerline:line}});
+    await route.fulfill({response,json:{...await response.json(),sampleOnly:false,wgs84Centerline:line}});
   });
   await page.route('**/api/v1/projects/**/geometry-package?*',async route=>{
     const response=await route.fetch();
     const data=await response.json();
     const segments=data.segmentSet.segments.map((segment:{sequence:number})=>
       ({...segment,wgs84Geometry:spans[segment.sequence-1]?{...line,coordinates:spans[segment.sequence-1]}:undefined}));
-    await route.fulfill({response,json:{...data,segmentSet:{...data.segmentSet,segments}}});
+    await route.fulfill({response,json:{...data,route:{...data.route,sampleOnly:false,wgs84Centerline:line},segmentSet:{...data.segmentSet,segments}}});
   });
   await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
-  if (width === 390) await page.getByRole('button',{name:'Điều hướng'}).click();
-  await page.getByRole('link',{name:'Tuyến và đoạn'}).click();
+  await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
   const map=page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'});
   await expect(map).toHaveAttribute('data-ready','true',{timeout:20000});
   await expect(map.locator('canvas')).toBeVisible();
+  await expect(map.getByRole('button',{name:'Phóng to bản đồ'})).toBeVisible();
   await expect(map).toHaveAttribute('data-outline-count','2');
   await expect(page.getByRole('button',{name:/^Đoạn 1 ·/})).toContainText(/Km \d+\+\d{3}/);
   await page.getByRole('button',{name:/^Đoạn 1 ·/}).click();
   await expect(map).not.toHaveAttribute('data-segment','');
+  await map.evaluate(element=>window.scrollBy(0,element.getBoundingClientRect().top-110));
+  await map.screenshot({path:test.info().outputPath('map.png'),animations:'disabled'});
   await page.getByRole('button',{name:'Toàn tuyến'}).click();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
@@ -156,10 +162,10 @@ for (const width of [1440, 390]) {
       await page.getByTestId('survey-task').first().click();await page.getByTestId('dataset').first().click();
     }
     await page.getByRole('link',{name:/Xem lượt phân tích/}).first().click();
-    const box=page.getByTestId('video-detection-box');
+    const box=page.getByTestId('video-detection-box').locator('rect');
     const video=page.locator('video');
     await expect(box).toBeVisible({timeout:15000});
-    await expect(page.getByRole('img',{name:'Ảnh phát hiện AI'})).toHaveCount(0);
+    await expect(page.getByRole('img',{name:'Ảnh phát hiện AI',exact:true})).toBeVisible();
     await expect(page.getByText('Ổ gà', {exact:true}).first()).toBeVisible();
     await expect(page.getByTestId('video-detection-label')).toContainText('Ổ gà');
     const drawing=await video.evaluate((element:HTMLVideoElement)=>{
