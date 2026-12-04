@@ -1,0 +1,23 @@
+.player{width:100%;aspect-ratio:16/9;background:#15211a;border-radius:12px}.mark{display:flex;align-items:center;gap:12px;margin-top:12px;padding:8px;width:100%;text-align:left;border-radius:8px}.mark[aria-pressed=true]{background:#fff0e2}.mark img{width:82px;aspect-ratio:16/9;object-fit:cover;border-radius:5px}.mark small{display:block;color:var(--muted);margin-top:4px}
+
+.navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 14px;
+}
+.navigation button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--accent);
+  font-weight: 600;
+}
+.navigation button:enabled:hover { background: #fff0e2; }
+.navigation span { color: var(--muted); text-align: center; }

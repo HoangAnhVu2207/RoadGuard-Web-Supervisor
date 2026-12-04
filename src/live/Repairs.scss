@@ -1,0 +1,39 @@
+.repairComparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+
+  section {
+    border: 1px solid #eadfd0;
+    border-radius: 1rem;
+    background: #fffaf3;
+    padding: 1rem;
+  }
+
+  h4 { margin-top: 0; }
+
+  @media (max-width: 680px) { grid-template-columns: 1fr; }
+}
+
+.repairPhotos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.65rem;
+}
+
+.repairPhoto {
+  color: #543015;
+  background: #fff;
+  text-align: start;
+  border: 1px solid #e6d5c4;
+
+  img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    background: #f6f0e8;
+  }
+
+  span { display: block; padding: 0.45rem 0; }
+}

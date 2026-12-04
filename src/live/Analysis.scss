@@ -1,0 +1,23 @@
+.analysisHead { display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap; }
+.analysisHead h1,.analysisHead p { margin:0; }
+.analysisGrid { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(250px,1fr); grid-template-areas:"video detections" "proof detections"; align-items:start; gap:16px; }
+.analysisProof { grid-area:proof; }
+.analysisDetections { grid-area:detections; }
+.analysisVideo { grid-area:video; display:grid; gap:12px; min-width:0; }
+.analysisPlaceholder { min-height:140px; display:grid; align-content:center; gap:10px; padding:12px; border:1px dashed var(--line); border-radius:12px; }
+.analysisPlaceholder p { margin:0; }
+.analysisEvidence .secondary,.analysisPlayerSeek { min-height:44px; }
+.analysisEvidence { display:grid; gap:10px; border:1px solid var(--line); border-radius:12px; padding:14px; min-width:0; }
+.analysisEvidence h2,.analysisEvidence p { margin:0; }
+.analysisList { display:grid; gap:5px; max-height:235px; overflow:auto; padding:3px; }
+.analysisList button { text-align:left; display:flex; gap:10px; justify-content:space-between; align-items:center; }
+.analysisList small { overflow-wrap:anywhere; }
+.analysisNav { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; }
+.analysisNav button { padding-inline:8px; white-space:nowrap; }
+.analysisMapToggle { display:inline-flex; align-items:center; justify-self:start; gap:8px; }
+.analysisEvidence .routeMap .routeDrawing { height:300px; }
+.analysisEvidence .routeMap [role='status'] { margin-top:7px; }
+@media(max-width:780px){
+  .analysisGrid { grid-template-columns:minmax(0,1fr); grid-template-areas:"video" "detections" "proof"; }
+}
+

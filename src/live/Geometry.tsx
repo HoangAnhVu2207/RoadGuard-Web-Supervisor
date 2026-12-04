@@ -1,0 +1,93 @@
+import {lazy,Suspense,useRef,useState,type CSSProperties} from 'react';
+import {ChevronRight, MapPin, RefreshCw, Route} from 'lucide-react';
+import {geometry,decideRoute,segmentColors,segmentSet,validLine,type Segment} from './geometry.api';
+import {useResource,message} from './resource';
+import {errorText} from './http';
+import './Geometry.scss';
+const RouteMap=lazy(()=>import('./RouteMap'));
+const noSegments:Segment[]=[];
+function station(meters:number|null){
+ if(meters==null||!Number.isFinite(meters))return '—';
+ const rounded=Math.round(Math.abs(meters));
+ return (meters<0?'−':'')+Math.floor(rounded/1000)+'+'+String(rounded%1000).padStart(3,'0');
+}
+const localWrites=location.origin==='http://127.0.0.1:4177';
+const statusLabel: Record<string,string> = {
+  SUBMITTED: 'Chờ Supervisor duyệt', CONFIRMED: 'Đã xác nhận', REJECTED: 'Đã trả về PM',
+  DRAFT: 'Bản nháp', CHANGES_REQUESTED: 'Yêu cầu chỉnh sửa',
+};
+
+export function Geometry({project}:{project:string}){
+ const [refresh,setRefresh]=useState(0),[selected,setSelected]=useState(''),[chosenSet,setChosenSet]=useState('');
+ const [reason,setReason]=useState(''),[date,setDate]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const command=useRef<{signature:string;key:string}>(undefined);
+ const state=useResource(project+'/'+refresh,signal=>geometry(project,signal)),data=state.data;
+ const routePath=data?.routePath;
+ const setId=(data?.sets.find(set=>set.id===chosenSet)??data?.sets[0])?.id;
+ const routeVersionId=data?.submission.confirmedRouteVersionId;
+ const result=useResource(project+'/'+(routeVersionId??'none')+'/'+(setId??'none')+'/'+refresh,
+   signal=>routePath&&setId&&routeVersionId?segmentSet(project,routeVersionId,routePath,setId,signal):Promise.resolve(null));
+ const segments=result.data?.segments??noSegments;
+ const current=segments.find(s=>s.id===selected);
+ async function decide(action:'confirm'|'reject'){
+   if(!data||busy)return;
+   if (action==='confirm' && !data.readiness?.ready) return;
+   const note=reason.trim();
+   const signature=JSON.stringify([data.draft.version,action,note,date]);
+   if(command.current?.signature!==signature)command.current={signature,key:crypto.randomUUID()};
+   setBusy(true);setNotice('');
+   try {
+     await decideRoute(project,data.submission.draftId,data.draft.version,action,note,date,command.current.key);
+     setNotice(action==='confirm'?'Đã xác nhận tim tuyến.':'Đã trả lại tim tuyến.');
+   } catch(e) {setNotice(errorText(e));}
+   finally {setRefresh(v=>v+1);setBusy(false);}
+ }
+ const mapLine=data?.line??result.data?.line;
+ const hasMappedSegments=segments.some(segment=>validLine(segment.wgs84Geometry));
+ const canDraw=!data?.sampleOnly&&!result.data?.sampleOnly&&(validLine(mapLine)||hasMappedSegments);
+ return <section className="stack routeReview">
+   <div className="routeSummary"><h1>Tuyến và đoạn</h1><button className="secondary" onClick={()=>setRefresh(v=>v+1)}><RefreshCw size={16} aria-hidden="true"/>Tải lại bản trình</button></div>
+   {message(state)&&<p role="status">{message(state)}</p>}{data===null&&<p>Chưa có bản trình tim tuyến.</p>}
+   {notice&&<p role="status">{notice}</p>}
+   {data&&<>
+     <div className="routeSummary routeIdentity"><h2><Route size={21} aria-hidden="true"/>{data.draft.roadName||data.draft.roadCode}</h2><strong>{statusLabel[data.draft.status.toUpperCase()]||data.draft.status}</strong></div>
+     <div className="routeReviewGrid">
+      <article className="panel routePanel stack">
+       <h3><MapPin size={17} aria-hidden="true"/>{routePath?'Bản đồ tuyến đã xác nhận':'Bản đồ tim tuyến đang trình'}</h3>
+       {canDraw?<Suspense fallback={<p role="status">Đang tải bản đồ…</p>}><RouteMap line={mapLine} segments={segments} widthProfile={data.widthProfile} selected={current?.id??''} onSelect={setSelected}/></Suspense>
+        :<p className="routeEmpty" role="status">{setId&&(!result.data&&!result.error)?'Đang tải vị trí các đoạn…':'Chưa có tọa độ WGS84 để hiển thị tuyến trên bản đồ.'}</p>}
+       {data.readiness&&<details className="routeReadiness"><summary>{data.readiness.ready?'Đủ điều kiện trình duyệt':'Cần kiểm tra dữ liệu tim tuyến'}</summary>
+        <p>Kiểm tra hệ tọa độ · {data.readiness.crsStatus}</p>
+        {[...new Set([...data.readiness.missingFields,...data.readiness.errors,...data.readiness.warnings])].map(issue=><p key={issue}>{issue}</p>)}
+       </details>}
+      </article>
+      <aside className="panel stack routeSegments" aria-label="Các đoạn đường">
+       <h3>Đoạn đã công bố <span>{segments.length}</span></h3>
+       {data.sets.length>1&&<label>Bộ đoạn<select value={setId} onChange={event=>{setChosenSet(event.target.value);setSelected('');}}>
+         {data.sets.map(set=><option value={set.id} key={set.id}>{set.id.slice(0,8)}</option>)}</select></label>}
+       {setId&&message(result)&&<p role="status">{message(result)}</p>}
+       {(!setId || result.data?.segments.length===0)&&<p className="sub">Tuyến chưa có bộ đoạn công bố.</p>}
+       {segments.length>0&&<>
+         <div role="group" aria-label="Thước lý trình" className="segmentRail">
+           {segments.map((segment,index)=><button key={segment.id} type="button" aria-pressed={current?.id===segment.id}
+             style={{'--segment-color':segmentColors[index%segmentColors.length]} as CSSProperties}
+             aria-label={'Chọn đoạn '+segment.sequence+' trên thước'} onClick={()=>setSelected(segment.id)}>{station(segment.startStationMeters)}</button>)}
+         </div>
+         <p className="sub segmentSelection" aria-live="polite">{current?'Đang xem đoạn '+current.sequence+' · Km '+station(current.startStationMeters)+' đến Km '+station(current.endStationMeters):'Chọn một đoạn để xem lý trình.'}</p>
+         <div className="segmentList">{segments.map((segment,index)=><button type="button" key={segment.id} aria-pressed={current?.id===segment.id}
+           style={{'--segment-color':segmentColors[index%segmentColors.length]} as CSSProperties}
+           onClick={()=>setSelected(segment.id)}><span><strong>Đoạn {segment.sequence}</strong><small> · Km {station(segment.startStationMeters)} – {station(segment.endStationMeters)}</small></span><ChevronRight size={16} aria-hidden="true"/></button>)}</div>
+       </>}
+      </aside>
+     </div>
+     {localWrites&&data.draft.status==='SUBMITTED'&&<div className="panel routeForm">
+       <h2>Quyết định bản trình</h2>
+       <label>Ngày hiệu lực<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
+       <label>Lý do quyết định<input value={reason} onChange={event=>setReason(event.target.value)}/></label>
+       <div className="actions"><button className="primary" disabled={busy||!date||!reason.trim()||!data.readiness?.ready} onClick={()=>void decide('confirm')}>Xác nhận tim tuyến</button>
+         <button className="secondary" disabled={busy||!reason.trim()} onClick={()=>void decide('reject')}>Trả lại PM</button></div>
+     </div>}
+   </>}
+ </section>;
+}
+

@@ -1,0 +1,25 @@
+.dialog {
+  box-sizing: border-box;
+  width: min(94vw, 72rem);
+  max-height: 94dvh;
+  padding: 1rem;
+  border: 1px solid var(--line, #eaddd0);
+  border-radius: 1rem;
+  background: #fffaf4;
+  color: #33271f;
+
+  &::backdrop { background: #20170fd9; }
+  img { display: block; width: 100%; height: auto; }
+  :global(.sourceFrame) { width: 100%; }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+
+  h2 { margin: 0; font-size: 1.15rem; }
+}

@@ -1,0 +1,23 @@
+.liveWork label { display:grid; gap:6px; }
+.liveWork select,.liveWork input { padding:10px; border:1px solid var(--line); border-radius:8px; background:white; min-height:44px; }
+.liveWork {max-width:1160px; margin:auto;}
+.liveWork a.rowbtn {display:block;text-decoration:none;}
+.liveWork [role=alert]{color:#922f19}
+.liveWork .actions {margin:12px 0;}
+.liveWork dl {display:grid;grid-template-columns:auto 1fr;gap:8px 16px;overflow-wrap:anywhere;}
+.liveWork dd{margin:0}
+.liveWork .routeDrawing {height:300px; border-radius:12px}
+.liveWork .testSteps {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.liveWork .testSteps a {padding:10px;border:1px solid var(--line);border-radius:8px}
+.liveWork .testSteps small {display:block;color:var(--muted)}
+.liveWork summary {cursor:pointer;font-weight:600}
+.liveWork button[aria-pressed=true]{background:#974116;color:white}
+.liveWork .weekDays{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}
+.liveWork .weekDays article{padding:12px;border:1px solid var(--line);border-radius:12px;background:white}
+.liveWork .weekDays a{margin-top:10px;display:block;font-size:14px}
+
+.liveWork .rowbtn small{display:block;color:var(--muted);margin-top:4px}
+.liveWork video,.liveWork .sourceFrame{max-width:100%;width:min(100%,800px)}
+.liveWork .sourceFrame{position:relative}
+.liveWork .sourceFrame img{width:100%;display:block}
+.liveWork .sourceFrame i{position:absolute;border:2px solid #ffd136;pointer-events:none;box-shadow:0 0 0 1px #4a3013}
