@@ -4,4 +4,6 @@ test-results/
 playwright-report/
 .env*
 preview-sup.html
+.vercel
+
 
