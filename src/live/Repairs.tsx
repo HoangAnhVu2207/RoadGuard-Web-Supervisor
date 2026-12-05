@@ -1,6 +1,6 @@
 import {useRef,useState} from 'react';
 import {ArrowUpRight, ClipboardCheck, Image as ImageIcon} from 'lucide-react';
-import {errorText,request,writeJson} from './http';
+import {errorText,pages,request,writeJson} from './http';
 import {dateTime,useResource} from './resource';
 import {EmptyState,ResourceState} from './ResourceState';
 import {ShortId,StatusPill} from './RecordMeta';
@@ -8,25 +8,111 @@ import {roleLabel} from './labels';
 import {useCardEntrance} from './motion';
 import {ReportExport} from './ReportDetails';
 import {EvidenceDialog} from '../components/EvidenceDialog/EvidenceDialog';
-import {normalRepairs,repairItemHref,repairRoot,repairStatus,supervisorDecision,type RepairItem} from './repairs.api';
+import {isFastTrack,isNormalRepair,readRepairEligibility,repairItemHref,repairItems,repairRoot,repairStatusLabel,supervisorDecision,type RepairItem} from './repairs.api';
+import {RepairCorrection} from './RepairCorrection';
+import {usePreviewConfig} from './preview';
 import './Repairs.scss';
 
 type Evidence = {fileId:string;purpose:string;capturedAt?:string};
 type History = {
-  decisions:{id:string;at:string;reason:string;role:string;result:string}[];
+  decisions:{id:string;at:string;reason:string;role:string;result:string;supersedesDecisionId?:string;basis?:{text:string}}[];
   attempts:{id:string;taskId:string;serverReceivedAt:string;evidence:Evidence[]}[];
-  intakeSubmissions?:{taskId:string;submissionId:string;effective:boolean}[];
+  intakeSubmissions?:{attemptId:string;taskId:string;submissionId:string;effective:boolean}[];
 };
 type Photo = {src:string;label:string;capturedAt?:string};
+type MeasurementTask = {id:string;projectId:string;defectId:string;purpose:string;status:string;latestSubmissionId?:string};
+type MeasurementSubmission = {evidence:Evidence[];measurements?:{sampleId:string;value:number|null;unit?:string}[]};
+type SafetyObligations = {
+  itemId:string; packageId:string;
+  items:{safetyObligationId:string;mandatory:boolean;resolved:boolean;scope:{routeLabel:string;fromMeters:number;toMeters:number}}[];
+};
+const chainage = new Intl.NumberFormat('vi-VN',{maximumFractionDigits:3});
 const photoLabels: Record<string,string> = {
   BEFORE:'Trước sửa chữa', AFTER:'Sau sửa chữa', SAFETY:'Kiểm tra an toàn',
 };
 const decisionLabels: Record<string,string> = {
   APPROVED:'Đã duyệt phương án', CONFIRMED:'Đã xác nhận hoàn tất',
   RETURNED:'Yêu cầu bổ sung', REJECTED:'Đã trả lại',
+  UNREPAIRED:'Chưa sửa chữa', REPORTED_AWAITING_REVIEW:'Đã báo cáo, chờ xét lại',
 };
-const labelFor = (state: string) => repairStatus[state] || 'Chưa xác định trạng thái';
-const toneFor = (state: string) => supervisorDecision(state) ? 'wait' : state==='Confirmed' ? 'ok' : 'neutral';
+const toneFor = (item: RepairItem) => item.state==='CorrectionRequired' ? 'issue'
+  : item.state==='Confirmed' ? 'ok' : isNormalRepair(item) && supervisorDecision(item.state) ? 'wait' : 'neutral';
+
+const mappingLabels: Record<string,string> = {
+  CONFIRMED:'Đã đối chiếu hồ sơ bàn giao', TEST_ONLY_MAPPING:'Hồ sơ bàn giao mô phỏng',
+  UNKNOWN_OWNER_MAPPING:'Chưa xác định phạm vi bàn giao',
+};
+const policyLabels: Record<string,string> = {
+  CONFIGURED:'Có quy định áp dụng', REVOKED:'Quy định đã thu hồi',
+  NOT_CONFIGURED:'Chưa thiết lập số đo', UNAVAILABLE:'Chưa có quy định áp dụng',
+};
+const reasonLabels: Record<string,string> = {
+  TEST_ONLY_SOURCE_NOT_EXECUTABLE:'Nguồn mô phỏng chỉ dùng để kiểm thử.',
+  TEST_ONLY_MAPPING:'Nguồn mô phỏng chỉ dùng để kiểm thử.',
+  COVERAGE_MAPPING_UNKNOWN:'Chưa có nguồn bàn giao xác nhận phạm vi.',
+  ROAD_HANDOVER_MAPPING_UNKNOWN:'Chưa có nguồn bàn giao xác nhận phạm vi.',
+  EXECUTION_WINDOW_EXPIRED:'Đã hết thời hạn thực hiện tính từ lần bắt đầu được xác minh.',
+  CURRENT_EXECUTION_AUTHORITY_DENIED:'Chưa có quyền thực hiện theo phân công hiện hành.',
+  POLICY_UNAVAILABLE:'Chưa có quy định Fast Track phù hợp.',
+  ASSESSMENT_REQUIRED:'Chưa có đánh giá trước sửa chữa.',
+  FIRST_START_NOT_VERIFIED:'Chưa xác minh lần bắt đầu đầu tiên.',
+  ASSESSMENT_SOURCE_OR_LOCATION_UNVERIFIED:'Chưa xác minh nguồn hoặc vị trí của đánh giá.',
+  MEASUREMENT_SOURCE_MISMATCH:'Số đo không khớp với hồ sơ đánh giá.',
+  STOP_CONDITION_OBSERVATION_UNKNOWN:'Chưa xác minh điều kiện phải dừng.',
+};
+
+function FastTrackEligibility({item,path}: {item:RepairItem;path:string}) {
+  const state = useResource(path+'/eligibility/'+item.version,signal=>readRepairEligibility(path,item,signal));
+  const data = state.data;
+  const reasons = data ? [...new Set(data.missingReasons.map(code=>reasonLabels[code] || code))] : [];
+  return <section className="panel stack repairEligibility">
+    <h2>Điều kiện Fast Track</h2>
+    <ResourceState state={state} loading="Đang tải điều kiện thực hiện…"/>
+    {data===null && <EmptyState title="Chưa có phân công đang hiệu lực để kiểm tra điều kiện Fast Track."/>}
+    {data && <>
+      <div><StatusPill tone={data.eligible?'ok':'issue'}>{data.eligible?'Đủ điều kiện thực hiện':'Chưa đủ điều kiện thực hiện'}</StatusPill></div>
+      <div className="recordFacts">
+        <span>{mappingLabels[data.sourceMapping] || 'Chưa xác định nguồn bàn giao'}</span>
+        <span>{policyLabels[data.policyState] || 'Chưa xác định quy định áp dụng'}</span>
+        {data.originalVerifiedStart && <span>Bắt đầu xác minh {dateTime(data.originalVerifiedStart)}</span>}
+        {data.executionExpiresAt && <span><strong>Hạn thực hiện</strong> {dateTime(data.executionExpiresAt)}</span>}
+      </div>
+      {reasons.length>0 && <ul>{reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>}
+    </>}
+  </section>;
+}
+
+function SafetyObligationList({path,itemId}: {path:string;itemId:string}) {
+  const url = path+'/temporary-safety-obligations';
+  const state = useResource(url,async signal=>{
+    const data = await request<SafetyObligations>(url,{signal});
+    if (data.itemId!==itemId || data.packageId!==path.split('/').at(-3)) {
+      throw new Error('Phạm vi nghĩa vụ an toàn không khớp với hạng mục.');
+    }
+    return data.items;
+  });
+  return <>
+    <ResourceState state={state} loading="Đang tải nghĩa vụ an toàn…"/>
+    {state.data?.length===0 && <EmptyState title="Hạng mục này chưa có nghĩa vụ an toàn tạm thời."/>}
+    {state.data?.map(obligation=><div className="repairSafetyRow" key={obligation.safetyObligationId}>
+      <strong>{obligation.scope.routeLabel}</strong>
+      <span>{chainage.format(obligation.scope.fromMeters)}–{chainage.format(obligation.scope.toMeters)} m</span>
+      <StatusPill tone={obligation.resolved?'ok':'wait'}>
+        {`${obligation.mandatory?'Bắt buộc':'Theo phương án'} · ${obligation.resolved?'Đã giải quyết':'Chưa giải quyết'}`}
+      </StatusPill>
+    </div>)}
+  </>;
+}
+
+function SafetyObligationsPanel({path,itemId}: {path:string;itemId:string}) {
+  const [requested,setRequested] = useState(false);
+  return <details className="panel repairHistory" onToggle={event=>{
+    if (event.currentTarget.open) setRequested(true);
+  }}>
+    <summary>Nghĩa vụ an toàn tạm thời</summary>
+    {requested && <SafetyObligationList path={path} itemId={itemId}/>}
+  </details>;
+}
 
 function EvidencePhoto({photo,open}: {photo:Photo;open:(photo:Photo)=>void}) {
   const [failed,setFailed] = useState(false);
@@ -37,16 +123,35 @@ function EvidencePhoto({photo,open}: {photo:Photo;open:(photo:Photo)=>void}) {
   </button>;
 }
 
-function SubmissionPhotos({path,open}: {path:string;open:(photo:Photo)=>void}) {
-  const state = useResource(path,signal=>request<{evidence:Evidence[]}>(path,{signal}));
+function SubmissionPhotos({path,open,repair=false}: {path:string;open:(photo:Photo)=>void;repair?:boolean}) {
+  const state = useResource(path,signal=>request<MeasurementSubmission>(path,{signal}));
   const taskPath = path.split('/submissions/')[0];
   return <>
-    <ResourceState state={state} loading="Đang tải ảnh đo đạc…"/>
-    {state.data?.evidence.length === 0 && <EmptyState title="Hồ sơ này chưa có ảnh đo đạc."/>}
+    <ResourceState state={state} loading={repair?'Đang tải ảnh sửa chữa…':'Đang tải ảnh đo đạc…'}/>
+    {!repair && state.data?.measurements?.filter(sample=>Number.isFinite(sample.value)).map(sample=><p key={sample.sampleId} className="recordFacts">
+      Số đo {sample.value?.toLocaleString('vi-VN')} {sample.unit}
+    </p>)}
+    {state.data?.evidence.length === 0 && <EmptyState title="Hồ sơ này chưa có ảnh minh chứng."/>}
+    {repair && state.data?.evidence.length && !state.data.evidence.some(evidence=>evidence.purpose.toUpperCase()==='BEFORE')
+      ? <p className="recordFacts">Hồ sơ nộp chưa có ảnh trước sửa chữa.</p> : null}
     {state.data && <div className="repairPhotos">
       {state.data.evidence.map(evidence=><EvidencePhoto key={evidence.fileId}
-        photo={{src:'/api/v1'+taskPath+'/evidence/'+evidence.fileId+'/content',label:'Minh chứng đo đạc',capturedAt:evidence.capturedAt}} open={open}/>)}
+        photo={{src:'/api/v1'+taskPath+'/evidence/'+evidence.fileId+'/content',
+          label:repair ? photoLabels[evidence.purpose.toUpperCase()] || 'Minh chứng sửa chữa' : 'Minh chứng đo đạc trước sửa chữa',
+          capturedAt:evidence.capturedAt}} open={open}/>)}
     </div>}
+  </>;
+}
+
+function ApprovedMeasurements({project,defect,open}: {project:string;defect:string;open:(photo:Photo)=>void}) {
+  const root = '/projects/'+project+'/field-inspection-tasks';
+  const state = useResource(project+'/'+defect,signal=>pages<MeasurementTask>(root,signal,'afterId'));
+  const rows = state.data?.filter(task=>task.projectId===project && task.defectId===defect &&
+    task.purpose==='PreMeasurement' && task.status==='Completed' && task.latestSubmissionId);
+  return <>
+    <ResourceState state={state} loading="Đang tải hồ sơ đo đạc đã duyệt…"/>
+    {rows?.length===0 && <EmptyState title="Chưa có hồ sơ đo đạc liên kết."/>}
+    {rows?.map(task=><SubmissionPhotos key={task.id} path={root+'/'+task.id+'/submissions/'+task.latestSubmissionId} open={open}/>)}
   </>;
 }
 
@@ -56,19 +161,20 @@ export function Repairs({project,pack,id}: {project:string;pack?:string;id?:stri
 }
 
 function Queue({project}: {project:string}) {
-  const state = useResource(project,signal=>normalRepairs(project,signal));
+  const state = useResource(project,signal=>repairItems(project,signal));
   const scope = useRef<HTMLElement>(null);
   useCardEntrance(scope,state.data);
   return <section className="stack supRepairs" ref={scope}>
     <header className="supFeatureTitle"><h1>Hồ sơ sửa chữa</h1>
-      {state.data && <p>{state.data.length} hạng mục sửa chữa thông thường</p>}
+      {state.data && <p>{state.data.length} hạng mục sửa chữa</p>}
     </header>
     <ResourceState state={state} loading="Đang tải hồ sơ sửa chữa…"/>
     {state.data?.length === 0 && <EmptyState title="Chưa có hồ sơ sửa chữa.">Hạng mục sẽ hiện khi quản lý dự án lập phương án sửa chữa.</EmptyState>}
     {state.data?.length ? <div className="repairQueue">
       {state.data.map(({item,pack})=><article className="recordCard stack" data-card-enter key={item.id}>
-        <header><h2>{item.repairPlan || 'Hạng mục sửa chữa'}</h2><StatusPill tone={toneFor(item.state)}>{labelFor(item.state)}</StatusPill></header>
+        <header><h2>{item.repairPlan || 'Hạng mục sửa chữa'}</h2><StatusPill tone={toneFor(item)}>{repairStatusLabel(item)}</StatusPill></header>
         <div className="recordFacts">
+          {isFastTrack(item) && <strong>Fast Track</strong>}
           <span>Hạng mục <ShortId value={item.id} label="mã hạng mục"/></span>
           <span>Khiếm khuyết <ShortId value={item.defectId} label="mã khiếm khuyết"/></span>
         </div>
@@ -88,9 +194,10 @@ function ItemDetail({project,path}: {project:string;path:string}) {
   const item = useResource(path+revision,signal=>request<RepairItem>(path,{signal}));
   const history = useResource(path+'/history'+revision,signal=>request<History>(path+'/history',{signal}));
   const current = item.data;
-  const action = current?.mode.toUpperCase()==='NORMAL' && supervisorDecision(current.state);
-  const sources = history.data?.intakeSubmissions?.filter(source=>source.effective);
-  const localWrite = location.origin==='http://127.0.0.1:4177';
+  const action = current && isNormalRepair(current) && supervisorDecision(current.state);
+  const {capabilities} = usePreviewConfig();
+  const canDecide = action==='approve' ? capabilities.approveRepair : capabilities.confirmRepair;
+  const refresh = () => setRevision(value=>value+1);
 
   async function decide() {
     if (!action || !current || busy) return;
@@ -106,7 +213,7 @@ function ItemDetail({project,path}: {project:string;path:string}) {
     } catch (error) {
       setNotice(errorText(error));
     } finally {
-      setRevision(value=>value+1);
+      refresh();
       setBusy(false);
     }
   }
@@ -115,40 +222,44 @@ function ItemDetail({project,path}: {project:string;path:string}) {
     <header className="panel stack repairHeading">
       <div className="repairHeadingTitle">
         <h1>Hạng mục sửa chữa</h1>
-        {current && <div data-testid="repair-state"><StatusPill tone={toneFor(current.state)}>{labelFor(current.state)}</StatusPill></div>}
+        {current && <div data-testid="repair-state"><StatusPill tone={toneFor(current)}>{repairStatusLabel(current)}</StatusPill></div>}
       </div>
       <ResourceState state={item} loading="Đang tải hạng mục sửa chữa…"/>
       {current && <>
         {current.repairPlan && <h2>{current.repairPlan}</h2>}
         <div className="recordFacts">
+          {isFastTrack(current) && <strong>Fast Track</strong>}
           <span>Hạng mục <ShortId value={current.id} label="mã hạng mục"/></span>
           <span>Khiếm khuyết <ShortId value={current.defectId} label="mã khiếm khuyết"/></span>
         </div>
       </>}
     </header>
+    {current && isFastTrack(current) && <FastTrackEligibility item={current} path={path}/>}
     <ResourceState state={history} loading="Đang tải minh chứng…"/>
     {history.data && <div className="repairComparison">
       <section className="panel stack">
-        <h2>Hồ sơ đo đạc</h2>
-        {sources?.map(source=><SubmissionPhotos key={source.submissionId}
-          path={path+'/source-tasks/'+source.taskId+'/submissions/'+source.submissionId} open={setPhoto}/>)}
-        {!sources?.length && <EmptyState title="Chưa có hồ sơ đo đạc liên kết."/>}
+        <h2>Đo đạc trước sửa chữa</h2>
+        {current && <ApprovedMeasurements project={project} defect={current.defectId} open={setPhoto}/>}
       </section>
       <section className="panel stack">
         <h2>Minh chứng sửa chữa</h2>
-        {history.data.attempts.map(attempt=><div key={attempt.id} className="repairAttempt">
+        {history.data.attempts.map(attempt=>{
+          const intake = history.data?.intakeSubmissions?.find(source=>source.attemptId===attempt.id && source.effective);
+          return <div key={attempt.id} className="repairAttempt">
           <p>Tiếp nhận {dateTime(attempt.serverReceivedAt)}</p>
-          {attempt.evidence.length ? <div className="repairPhotos">{attempt.evidence.map((evidence,index)=>
+          {intake ? <SubmissionPhotos path={path+'/source-tasks/'+intake.taskId+'/submissions/'+intake.submissionId} repair open={setPhoto}/>
+          : attempt.evidence.length ? <div className="repairPhotos">{attempt.evidence.map((evidence,index)=>
             <EvidencePhoto key={evidence.fileId+index} photo={{
               src:'/api/v1'+path+'/source-tasks/'+attempt.taskId+'/evidence/'+evidence.fileId+'/content',
               label:photoLabels[evidence.purpose.toUpperCase()] || 'Minh chứng sửa chữa',
               capturedAt:evidence.capturedAt,
             }} open={setPhoto}/>)}</div> : <EmptyState title="Lần nộp này chưa có ảnh."/>}
-        </div>)}
+          </div>;
+        })}
         {history.data.attempts.length===0 && <EmptyState title="Chưa có báo cáo sửa chữa."/>}
       </section>
     </div>}
-    {action && localWrite && <form className="panel stack repairDecision" onSubmit={event=>{event.preventDefault();void decide();}}>
+    {action && canDecide && <form className="panel stack repairDecision" onSubmit={event=>{event.preventDefault();void decide();}}>
       <h2><ClipboardCheck size={20} aria-hidden="true"/> Quyết định giám sát</h2>
       <div className="recordActions">
         <label>Lý do quyết định<input value={reason} onChange={event=>setReason(event.target.value)} required/></label>
@@ -158,15 +269,20 @@ function ItemDetail({project,path}: {project:string;path:string}) {
       </div>
     </form>}
     {notice && <p role="status">{notice}</p>}
+    {capabilities.correctRepair && <RepairCorrection path={path} item={current} onChanged={refresh}/>}
     {history.data?.decisions.length ? <details className="panel repairHistory">
       <summary>Lịch sử quyết định ({history.data.decisions.length})</summary>
       {history.data.decisions.map(decision=><p key={decision.id}>
         <strong>{decisionLabels[decision.result?.toUpperCase()] || 'Quyết định đã lưu'}</strong>
         <span>{dateTime(decision.at)} · {roleLabel(decision.role)}</span>
+        {current?.effectiveDecisionId===decision.id && <span>Quyết định hiện hành</span>}
         {decision.reason}
+        {decision.supersedesDecisionId && <span>Thay thế quyết định <ShortId value={decision.supersedesDecisionId} label="mã quyết định cũ"/></span>}
+        {decision.basis?.text && <span>{decision.basis.text}</span>}
       </p>)}
     </details> : null}
+    {current && <SafetyObligationsPanel key={current.version} path={path} itemId={current.id}/>}
     {photo && <EvidenceDialog title={photo.label} onClose={()=>setPhoto(null)}><img src={photo.src} alt={photo.label}/></EvidenceDialog>}
-    {current?.state==='Confirmed' && localWrite && <ReportExport project={project} repairItem={current.id}/>}
+    {current?.state==='Confirmed' && capabilities.createExport && <ReportExport project={project} repairItem={current.id}/>}
   </article>;
 }

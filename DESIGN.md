@@ -34,3 +34,10 @@ Lịch tuần là điểm vào. Supervisor quét lịch, thấy hồ sơ cần d
 Skeleton giữ kích thước nội dung. Khi rỗng, nêu điều kiện lọc hoặc bước tiếp theo có thật. Lỗi có hành động thử lại hoặc đăng nhập lại đúng nguyên nhân. Lỗi ảnh, PDF hoặc nền bản đồ giữ các thao tác khác trong màn. Desktop và mobile đều cho Tab tới điều khiển, Enter kích hoạt, Escape đóng lớp phủ và trả focus.
 
 GSAP cho chuyển ngữ cảnh như mở drawer và nhấn mạnh phát hiện vừa chọn, khoảng 140–200 ms. Dùng CSS cho hover/focus. Ưu tiên transform và opacity, dùng `useGSAP` theo scope, dọn listener/tween khi rời màn. Dùng `prefers-reduced-motion` và giữ focus, điểm cuộn, hành động chính ổn định khi tắt hiệu ứng.
+
+## Quy tắc giữ ngữ cảnh khi xử lý
+
+- Hiển thị hành động tại tài nguyên chịu tác động. Đưa tên, trạng thái và bước tiếp theo lên đầu khi mở chi tiết từ lịch hoặc thông báo. Ở màn hẹp, mở hồ sơ trong route riêng và giữ thao tác chính gần đầu nội dung.
+- Với Case, nhân sự, sửa chữa và báo cáo, dùng nút hoặc liên kết có đích nhận biết được bằng bàn phím. Hộp ảnh dùng ảnh thật của nguồn, phóng to, thoát bằng Escape và trả focus. Trả lời lỗi cạnh phần vừa thao tác.
+- Dùng viền tuyến trong suốt theo geometry MapLibre. Khi lớp nền bản đồ gặp lỗi, giữ phần hình học và điều hướng lý trình. Gắn điểm ảnh phát hiện vào GPS thiết bị bay theo nguồn khi có. Bản đồ ảnh phủ mặt đường cần dữ liệu ảnh đã nắn và phạm vi địa lý xác định.
+- Khi sửa thiết kế, lưu ảnh Product Design ở cả 1440 × 900 và 390 × 844, xem trực tiếp trạng thái có hồ sơ và trạng thái rỗng. Chạy test hành vi cùng các ca keyboard, media, tải lỗi và responsive liên quan. [Bằng chứng nghiệm thu](UI_UX_AUDIT.md)

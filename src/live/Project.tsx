@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {FileText,FolderPlus,ArrowUpRight} from 'lucide-react';
 import {RoadPhoto} from '../components/RoadPhoto/RoadPhoto';
-import {activeManagers,createProject,handovers,type ProjectUpload} from './Project.api';
+import {activeManagers,createProject,handovers,ProjectPdfError,type ProjectUpload} from './Project.api';
 import {useResource} from './resource';
 import {EmptyState,ResourceState} from './ResourceState';
 import {errorText} from './http';
+import {ProjectManagement} from './ProjectManagement';
 import type {Project} from './schedule';
 import './Project.scss';
 
@@ -13,6 +14,8 @@ export function ProjectForm({created}:{created:(project:string)=>void}){
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
+  const [dateError,setDateError]=useState('');
+  const [pdfError,setPdfError]=useState('');
   const controller=useRef(new AbortController());
   const upload=useRef<ProjectUpload>(undefined);
   const creation=useRef<{key:string;fingerprint:string}>(undefined);
@@ -24,17 +27,22 @@ export function ProjectForm({created}:{created:(project:string)=>void}){
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     if (working.current) return;
-    const form=new FormData(event.currentTarget);
+    const target=event.currentTarget;
+    const form=new FormData(target);
     const value=(name:string)=>String(form.get(name)??'').trim();
     const fields={name:value('name'),code:value('code'),primaryPmId:value('pm'),handoverDate:value('from'),warrantyEndDate:value('to')};
     const file=form.get('pdf');
     setError('');
+    setDateError('');
+    setPdfError('');
     if (fields.warrantyEndDate<=fields.handoverDate){
-      setError('Ngày hết bảo hành phải sau ngày bàn giao.');
+      setDateError('Ngày hết bảo hành phải sau ngày bàn giao.');
+      const warranty = target.elements.namedItem('to');
+      if (warranty instanceof HTMLInputElement) warranty.focus();
       return;
     }
     if (!(file instanceof File) || !file.name.toLowerCase().endsWith('.pdf') || file.size<=0 || file.size>20*1024*1024){
-      setError('Chọn hồ sơ PDF có dung lượng tối đa 20 MiB.');
+      setPdfError('Chọn hồ sơ PDF có dung lượng tối đa 20 MiB.');
       return;
     }
     upload.current ??= {file,keys:{},tags:[]};
@@ -47,7 +55,11 @@ export function ProjectForm({created}:{created:(project:string)=>void}){
       const result=await createProject(fields,upload.current,creation.current.key,signal,setStatus);
       if (!signal.aborted) created(result.projectId);
     } catch (cause) {
-      if (!signal.aborted) {setStatus('');setError(errorText(cause));}
+      if (!signal.aborted) {
+        setStatus('');
+        if (cause instanceof ProjectPdfError) setPdfError(cause.message);
+        else setError(errorText(cause));
+      }
     } finally {
       working.current=false;
       if (!signal.aborted) setBusy(false);
@@ -68,9 +80,20 @@ export function ProjectForm({created}:{created:(project:string)=>void}){
       </fieldset>
       <fieldset disabled={busy}>
         <legend>Bàn giao và bảo hành</legend>
-        <div className="projectFields"><label>Ngày bàn giao<input required type="date" name="from"/></label><label>Ngày hết bảo hành<input required type="date" name="to"/></label></div>
-        <label>PDF bàn giao<input required type="file" accept="application/pdf,.pdf" name="pdf" onChange={()=>{upload.current=undefined;creation.current=undefined;}}/></label>
-        <p className="muted">Tối đa 20 MiB.</p>
+        <div className="projectFields">
+          <label>Ngày bàn giao<input required type="date" name="from" onChange={()=>setDateError('')}/></label>
+          <div><label>Ngày hết bảo hành<input required type="date" name="to" aria-invalid={Boolean(dateError)}
+            aria-describedby={dateError?'project-date-error':undefined} onChange={()=>setDateError('')}/></label>
+            {dateError&&<p id="project-date-error" className="projectFieldError" role="alert">{dateError}</p>}
+          </div>
+        </div>
+        <div>
+          <label>PDF bàn giao<input required type="file" accept="application/pdf,.pdf" name="pdf" aria-invalid={Boolean(pdfError)}
+            aria-describedby={pdfError?'project-pdf-limit project-pdf-error':'project-pdf-limit'}
+            onChange={()=>{upload.current=undefined;creation.current=undefined;setPdfError('');}}/></label>
+          <p id="project-pdf-limit" className="muted projectFieldHint">Tối đa 20 MiB.</p>
+          {pdfError&&<p id="project-pdf-error" className="projectFieldError" role="alert">{pdfError}</p>}
+        </div>
       </fieldset>
       {status&&<p role="status">{status}</p>}
       {error&&<p role="alert">{error}</p>}
@@ -81,12 +104,15 @@ export function ProjectForm({created}:{created:(project:string)=>void}){
 
 export function ProjectDetails({project}:{project:Project}){
   const documents=useResource(project.projectId,signal=>handovers(project.projectId,signal));
+  const [observed,setObserved] = useState<{name?:string; manager?:string}>({});
   return <section className="stack projectDetails">
-    <header className="supFeatureTitle"><p>Thông tin dự án</p><h1>{project.name}</h1></header>
+    <header className="supFeatureTitle"><p>Thông tin dự án</p><h1>{observed.name || project.name}</h1></header>
     <div className="panel projectSummary">
       <div><span>Mã dự án</span><strong>{project.projectCode}</strong></div>
-      <div><span>Quản lý dự án phụ trách</span><strong>{project.primaryProjectManagerName || 'Chưa phân công'}</strong></div>
+      <div><span>Quản lý dự án phụ trách</span><strong>{observed.manager || project.primaryProjectManagerName || 'Chưa phân công'}</strong></div>
     </div>
+    <ProjectManagement project={project.projectId} documents={documents.data?.items}
+      onSaved={change=>setObserved(previous=>({...previous,...change}))}/>
     <section className="stack projectHandovers">
       <h2>Hồ sơ bàn giao</h2>
       <ResourceState state={documents} loading="Đang tải hồ sơ bàn giao…"/>

@@ -8,6 +8,7 @@ import {EmptyState,ResourceState} from './ResourceState';
 import {StatusPill} from './RecordMeta';
 import {statusLabel} from './labels';
 import {workspaceHref} from './navigation';
+import {usePreviewConfig} from './preview';
 import './Agenda.scss';
 
 type Settings = {week: number; mode: 'week' | 'list'};
@@ -17,6 +18,7 @@ const dateLabel = new Intl.DateTimeFormat('vi-VN', {day:'numeric', month:'numeri
 export function clearAgenda() { saved.clear(); }
 
 export default function Agenda({project}: {project: string}) {
+  const {capabilities} = usePreviewConfig();
   const [settings, setSettings] = useState<Settings>(() => saved.get(project) ?? {week: monday(), mode:'week'});
   const [refresh, setRefresh] = useState(0);
   const queue = useRef<HTMLHeadingElement>(null);
@@ -54,7 +56,7 @@ export default function Agenda({project}: {project: string}) {
         <p><span><Clock3 size={14} aria-hidden="true"/>Giờ Việt Nam</span>
           {allScheduleLoaded && <span data-testid="agenda-week-count">{eventCount} hoạt động trong tuần</span>}</p>
       </div>
-      {location.port === '4177' && <a className="primary" href="#/projects/new"><Plus size={17} aria-hidden="true"/>Tạo dự án</a>}
+      {capabilities.createProject && <a className="primary" href="#/projects/new"><Plus size={17} aria-hidden="true"/>Tạo dự án</a>}
     </header>
     <button className="secondary agendaQueueShortcut" type="button" onClick={() => {
       queue.current?.scrollIntoView({block:'start'});

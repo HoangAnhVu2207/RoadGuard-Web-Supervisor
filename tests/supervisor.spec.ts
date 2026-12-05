@@ -1,11 +1,8 @@
 import {test,expect} from '@playwright/test';
-import {openModule} from '../tools/test-profile.mjs';
+import {openModule,openSupervisor} from '../tools/test-profile.mjs';
 
 async function openWorkspace(page:import('@playwright/test').Page, projectId?:string){
-  await page.goto('/');
-  await page.getByLabel('Email').fill(process.env.RG_SUP_EMAIL!);
-  await page.getByLabel('Mật khẩu', {exact:true}).fill(process.env.RG_SUP_PASSWORD!);
-  await page.getByRole('button',{name:'Đăng nhập'}).click();
+  await openSupervisor(page);
   await expect(page.getByRole('heading',{name:'Lịch giám sát'})).toBeVisible();
   const project=page.getByRole('combobox',{name:'Dự án'});
   if(projectId){await project.selectOption(projectId);return;}
@@ -84,44 +81,158 @@ test('Đọc bản trình và chọn đoạn tuyến',async({page})=>{
 });
 for(const width of [1440,390]){
 test('MapLibre vẽ tuyến và đánh dấu đoạn có tọa độ WGS84 ở '+width+'px',async({page})=>{
-  await page.setViewportSize({width,height:900});
-  const spans=[[[106.700,10.740],[106.701,10.7408],[106.702,10.7408]],[[106.702,10.7408],[106.703,10.7405],[106.704,10.7399]]];
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  if(width===390) await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:503}));
+  const spans=[[[106.700,10.740],[106.702,10.740]],[[106.702,10.740],[106.704,10.740]]];
   const line={type:'LineString',coordinates:[...spans[0],...spans[1].slice(1)]};
+  const wgs84Centerline=width===390?undefined:line;
+  const ring=[[106.700,10.73996],[106.702,10.73996],[106.702,10.74004],[106.700,10.74004],[106.700,10.73996]];
+  const outline=width===390?{type:'MultiPolygon',coordinates:[[[...ring]]]}:{type:'Polygon',coordinates:[ring]};
+  const widthProfile=[{fromOffsetMeters:200,toOffsetMeters:280,widthMeters:9},{fromOffsetMeters:280,toOffsetMeters:400,widthMeters:11}];
   await page.route('**/api/v1/projects/**/versions/**/geometry',async route=>{
     const response=await route.fetch();
-    await route.fulfill({response,json:{...await response.json(),sampleOnly:false,wgs84Centerline:line}});
+    await route.fulfill({response,json:{...await response.json(),sampleOnly:false,wgs84Centerline,widthProfile:[]}});
   });
   await page.route('**/api/v1/projects/**/geometry-package?*',async route=>{
     const response=await route.fetch();
     const data=await response.json();
-    const segments=data.segmentSet.segments.map((segment:{sequence:number})=>
-      ({...segment,wgs84Geometry:spans[segment.sequence-1]?{...line,coordinates:spans[segment.sequence-1]}:undefined}));
-    await route.fulfill({response,json:{...data,route:{...data.route,sampleOnly:false,wgs84Centerline:line},segmentSet:{...data.segmentSet,segments}}});
+    const segments=data.segmentSet.segments.slice(0,2).map((segment:object,index:number)=>({
+      ...segment,fromOffsetMeters:index*200,toOffsetMeters:(index+1)*200,
+      wgs84Geometry:index===0?outline:{...line,coordinates:spans[index]},
+    }));
+    await route.fulfill({response,json:{...data,route:{...data.route,sampleOnly:false,wgs84Centerline,widthProfile},segmentSet:{...data.segmentSet,segments}}});
   });
   await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
   await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
   const map=page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'});
   await expect(map).toHaveAttribute('data-ready','true',{timeout:20000});
   await expect(map.locator('canvas')).toBeVisible();
-  await expect(map.getByRole('button',{name:'Phóng to bản đồ'})).toBeVisible();
+  const zoomIn=map.getByRole('button',{name:'Phóng to bản đồ'});
+  const zoomOut=map.getByRole('button',{name:'Thu nhỏ bản đồ'});
+  for(const control of [zoomIn,zoomOut]){
+    const box=await control.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  await zoomIn.focus();
+  await page.keyboard.press('Tab');
+  await expect(zoomOut).toBeFocused();
+  await expect(map).toHaveAttribute('data-centerline-count','1');
   await expect(map).toHaveAttribute('data-outline-count','2');
+  if(width===390) await expect(page.getByText('Chưa tải được nền bản đồ.',{exact:true})).toBeVisible();
+  const canvas=map.locator('canvas');
+  const {width:mapWidth,height:mapHeight}=(await canvas.boundingBox())!;
+  await canvas.click({position:{x:mapWidth*.7,y:mapHeight/2}});
+  await expect(page.getByRole('button',{name:/^Đoạn 2 ·/})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'Chọn đoạn 2 trên thước'})).toHaveAttribute('aria-pressed','true');
   await expect(page.getByRole('button',{name:/^Đoạn 1 ·/})).toContainText(/Km \d+\+\d{3}/);
-  await page.getByRole('button',{name:/^Đoạn 1 ·/}).click();
+  const firstSegment=page.getByRole('button',{name:/^Đoạn 1 ·/});
+  await firstSegment.press('Enter');
+  await expect(firstSegment).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'Chọn đoạn 1 trên thước'})).toHaveAttribute('aria-pressed','true');
   await expect(map).not.toHaveAttribute('data-segment','');
   await map.evaluate(element=>window.scrollBy(0,element.getBoundingClientRect().top-110));
-  await map.screenshot({path:test.info().outputPath('map.png'),animations:'disabled'});
+  await page.locator('.routePanel').screenshot({path:test.info().outputPath('map.png'),animations:'disabled'});
   await page.getByRole('button',{name:'Toàn tuyến'}).click();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
 }
-const email = process.env.RG_SUP_EMAIL;
-const password = process.env.RG_SUP_PASSWORD;
+test('Thiếu bề rộng giữ tim tuyến và lý trình',async({page})=>{
+  const line={type:'LineString',coordinates:[[106.700,10.740],[106.702,10.740]]};
+  await page.route('**/api/v1/projects/**/versions/**/geometry',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),sampleOnly:false,wgs84Centerline:line,widthProfile:[]}});
+  });
+  await page.route('**/api/v1/projects/**/geometry-package?*',async route=>{
+    const response=await route.fetch();
+    const packet=await response.json();
+    const [segment]=packet.segmentSet.segments;
+    await route.fulfill({response,json:{...packet,route:{...packet.route,sampleOnly:false,wgs84Centerline:line,widthProfile:[]},
+      segmentSet:{...packet.segmentSet,segments:[{...segment,wgs84Geometry:line}]}}});
+  });
+  await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
+  await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
+  const map=page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'});
+  await expect(map).toHaveAttribute('data-ready','true',{timeout:20000});
+  await expect(map).toHaveAttribute('data-outline-count','0');
+  await expect(page.getByText(/Thiếu bề rộng đã xác nhận/)).toBeVisible();
+  const segment=page.getByRole('button',{name:/^Đoạn 1 ·/});
+  await segment.click();
+  await expect(segment).toHaveAttribute('aria-pressed','true');
+});
+
+for(const fallback of [
+  {name:'Hình học minh họa vẫn có danh sách lý trình',kind:'sample',notice:'Tuyến đang dùng hình học minh họa.'},
+  {name:'Gói hình học sai phiên bản vẫn đọc đúng bộ đoạn',kind:'version',notice:'Gói hình học không khớp tuyến và bộ đoạn đã chọn.'},
+  {name:'Thiếu WGS84 vẫn có danh sách lý trình',kind:'missing',notice:'Chưa có tọa độ WGS84.'},
+]){
+test(fallback.name,async({page})=>{
+  if(fallback.kind==='missing') await page.route('**/api/v1/projects/**/versions/**/geometry',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),sampleOnly:false,wgs84Centerline:undefined}});
+  });
+  await page.route('**/api/v1/projects/**/geometry-package?*',async route=>{
+    const response=await route.fetch();
+    const packet=await response.json();
+    if(fallback.kind==='sample') packet.route.sampleOnly=true;
+    if(fallback.kind==='version') packet.route.routeVersionId='00000000-0000-0000-0000-000000000000';
+    if(fallback.kind==='missing'){
+      packet.route.sampleOnly=false;
+      delete packet.route.wgs84Centerline;
+      for(const segment of packet.segmentSet.segments) delete segment.wgs84Geometry;
+    }
+    await route.fulfill({response,json:packet});
+  });
+  await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
+  await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
+  await expect(page.getByText(fallback.notice,{exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'})).toHaveCount(0);
+  const segment=page.getByRole('button',{name:/^Đoạn 1 ·/});
+  await segment.click();
+  await expect(segment).toHaveAttribute('aria-pressed','true');
+});
+}
+for(const width of [1440,390]){
+test('MapLibre đọc WGS84 thật của bộ đoạn đã công bố ở '+width+'px', async({page})=>{
+  const project=process.env.RG_SUP_GEOMETRY_PROJECT;
+  const routeVersionId=process.env.RG_SUP_GEOMETRY_ROUTE_VERSION;
+  const segmentSetId=process.env.RG_SUP_GEOMETRY_SEGMENT_SET;
+  test.skip(!project||!routeVersionId||!segmentSetId,'Cần dự án, phiên bản và bộ đoạn WGS84 thật.');
+  await page.setViewportSize({width,height:width===390?844:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await openWorkspace(page,project);
+  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/projects/'+project+'/geometry-package');
+  await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
+  const packetResponse=await response;
+  expect(packetResponse.ok()).toBe(true);
+  const packet=await packetResponse.json();
+  expect(packet).toMatchObject({projectId:project,route:{projectId:project,routeVersionId,sampleOnly:false},
+    segmentSet:{id:segmentSetId,routeVersionId,status:'PUBLISHED'}});
+  const mapped=packet.segmentSet.segments.filter((segment:{wgs84Geometry?:unknown})=>segment.wgs84Geometry);
+  expect(mapped.length).toBeGreaterThan(0);
+  const segment=mapped.find((row:{sequence:number})=>row.sequence===2)??mapped[0];
+  const map=page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'});
+  await expect(map).toHaveAttribute('data-ready','true',{timeout:20000});
+  await expect(map).not.toHaveAttribute('data-centerline-count','0');
+  await expect(map).not.toHaveAttribute('data-outline-count','0');
+  const grid=page.locator('.routeReviewGrid');
+  await expect(grid).toHaveAttribute('data-route-version',routeVersionId!);
+  await expect(grid).toHaveAttribute('data-segment-set',segmentSetId!);
+  const entry=page.getByRole('button',{name:new RegExp('^Đoạn '+segment.sequence+' · Km')});
+  await entry.click();
+  await expect(map).toHaveAttribute('data-segment',segment.id);
+  await expect(page.getByRole('button',{name:'Chọn đoạn '+segment.sequence+' trên thước'})).toHaveAttribute('aria-pressed','true');
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    window.scrollTo({top:0,behavior:'instant'});
+  });
+  await page.screenshot({path:test.info().outputPath('published-map.png'),animations:'disabled',fullPage:true});
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});
+}
 test('Phiên Web Supervisor khôi phục được và đăng xuất', async ({page}) => {
-  if (!email || !password) throw Error('Cần tài khoản Sup cho môi trường thử');
-  await page.goto('/');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Mật khẩu', {exact:true}).fill(password);
-  await page.getByRole('button', {name:'Đăng nhập'}).click();
+  await openSupervisor(page);
   await expect(page.getByRole('heading',{name:'Lịch giám sát'})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading',{name:'Lịch giám sát'})).toBeVisible();
@@ -135,7 +246,7 @@ for (const width of [1440, 390]) {
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.route('**/api/v1/files/*/preview', async route => {
       const path=new URL(route.request().url()).pathname;
-      await route.fulfill({json:{status:'READY',contentPath:path+'/content'}});
+      await route.fulfill({json:{status:'READY',sourceVideoFileId:path.split('/').at(-2),contentPath:path+'/content'}});
     });
     await page.route('**/api/v1/files/*/preview/content', async route => {
       const response=await route.fetch({url:new URL('/media/road.mp4',route.request().url()).href});

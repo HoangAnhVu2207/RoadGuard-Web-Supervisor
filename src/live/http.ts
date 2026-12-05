@@ -1,5 +1,6 @@
 export class ApiError extends Error {
-  constructor(readonly status:number, readonly code?:string, readonly correlation?:string, readonly userMessage?:string) {
+  constructor(readonly status:number, readonly code?:string, readonly correlation?:string, readonly userMessage?:string,
+    readonly renewalAllowed=false) {
     super([userMessage ?? (status===403?'Bạn không có quyền thực hiện thao tác này':status===401?'Phiên hoặc thông tin đăng nhập không hợp lệ':'Không đọc được dữ liệu'), 'HTTP '+status, code, correlation].filter(Boolean).join(' · '));
   }
 }
@@ -16,7 +17,8 @@ export async function request<T>(path:string, options:RequestInit = {}):Promise<
   }
   if(!res.ok){
     const problem=await res.json().catch(()=>({}));
-    throw new ApiError(res.status, problem.code, problem.correlationId ?? res.headers.get('x-correlation-id') ?? undefined);
+    throw new ApiError(res.status, problem.code, problem.correlationId ?? res.headers.get('x-correlation-id') ?? undefined,
+      undefined, problem.renewalAllowed === true);
   }
   return res.status===204 ? undefined as T : res.json();
 }
@@ -35,7 +37,7 @@ export async function pages<T>(path:string,signal:AbortSignal,cursorKey='cursor'
 }
 export const errorText=(error:unknown)=>error instanceof Error ? error.message : 'Không kết nối được API';
 
-export async function writeJson<T>(path:string,method:'POST'|'PATCH',body:string,key:string,version?:string):Promise<T>{
+export async function writeJson<T>(path:string,method:'POST'|'PATCH'|'PUT',body:string,key:string,version?:string):Promise<T>{
   const {requestToken}=await request<{requestToken:string}>('/auth/web/csrf');
   return request<T>(path,{method,body,headers:{
     'Content-Type':'application/json',

@@ -9,6 +9,11 @@
 }
 .analysisRunFacts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; color: var(--muted); font-size: 13px; }
 .analysisRunAction, .analysisFrameCaption button { display: inline-flex; align-items: center; gap: 7px; justify-self: start; text-decoration: none; }
+.analysisRefresh { display: inline-flex; align-items: center; gap: 7px; }
+.analysisPreviewCode { margin: 0 0 6px; color: var(--muted); }
+.analysisPreviewActions, .analysisRetry { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.analysisRetry label { display: grid; gap: 5px; flex: 1 1 220px; }
+.analysisRetry p { flex-basis: 100%; margin: 0; }
 .analysisGrid {
   display: grid; grid-template-columns: minmax(0,1.85fr) minmax(230px,1fr);
   grid-template-areas: "video detections" "proof detections"; grid-template-rows: auto 1fr;

@@ -1,11 +1,12 @@
 import {lazy,Suspense,useRef,useState,type CSSProperties} from 'react';
 import {ChevronRight, MapPin, RefreshCw, Route} from 'lucide-react';
-import {geometry,decideRoute,segmentColors,segmentSet,validLine,type Segment} from './geometry.api';
+import {geometry,decideRoute,segmentColors,segmentSet,validArea,validLine,type Segment} from './geometry.api';
 import {useResource} from './resource';
 import {EmptyState,LoadingState,ResourceState} from './ResourceState';
 import {ShortId,StatusPill} from './RecordMeta';
 import {statusLabel,reasonLabel} from './labels';
 import {errorText} from './http';
+import {usePreviewConfig} from './preview';
 import './Geometry.scss';
 const RouteMap=lazy(()=>import('./RouteMap'));
 const noSegments:Segment[]=[];
@@ -14,13 +15,13 @@ function station(meters:number|null){
  const rounded=Math.round(Math.abs(meters));
  return (meters<0?'−':'')+Math.floor(rounded/1000)+'+'+String(rounded%1000).padStart(3,'0');
 }
-const localWrites=location.origin==='http://127.0.0.1:4177';
 const decisions: Record<string,string> = {
   SUBMITTED: 'Chờ giám sát duyệt', CONFIRMED: 'Đã xác nhận', REJECTED: 'Đã trả về quản lý dự án',
   DRAFT: 'Bản nháp', CHANGES_REQUESTED: 'Yêu cầu chỉnh sửa',
 };
 
 export function Geometry({project}:{project:string}){
+ const {capabilities}=usePreviewConfig();
  const [refresh,setRefresh]=useState(0),[selected,setSelected]=useState(''),[chosenSet,setChosenSet]=useState('');
  const [reason,setReason]=useState(''),[date,setDate]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const command=useRef<{signature:string;key:string}>(undefined);
@@ -28,8 +29,10 @@ export function Geometry({project}:{project:string}){
  const routePath=data?.routePath;
  const setId=(data?.sets.find(set=>set.id===chosenSet)??data?.sets[0])?.id;
  const routeVersionId=data?.submission.confirmedRouteVersionId;
+ const roadSectionId=data?.submission.roadSectionId;
  const result=useResource(project+'/'+(routeVersionId??'none')+'/'+(setId??'none')+'/'+refresh,
-   signal=>routePath&&setId&&routeVersionId?segmentSet(project,routeVersionId,routePath,setId,signal):Promise.resolve(null));
+   signal=>routePath&&setId&&routeVersionId&&roadSectionId
+     ?segmentSet(project,roadSectionId,routeVersionId,routePath,setId,signal):Promise.resolve(null));
  const segments=result.data?.segments??noSegments;
  const current=segments.find(s=>s.id===selected);
  async function decide(action:'confirm'|'reject'){
@@ -45,9 +48,14 @@ export function Geometry({project}:{project:string}){
    } catch(e) {setNotice(errorText(e));}
    finally {setRefresh(v=>v+1);setBusy(false);}
  }
- const mapLine=data?.line??result.data?.line;
- const hasMappedSegments=segments.some(segment=>validLine(segment.wgs84Geometry));
- const canDraw=!data?.sampleOnly&&!result.data?.sampleOnly&&(validLine(mapLine)||hasMappedSegments);
+ const packetRoute=result.data?.route;
+ const mapLine=validLine(packetRoute?.wgs84Centerline)?packetRoute.wgs84Centerline:data?.line;
+ const widthProfile=packetRoute?packetRoute.widthProfile??[]:data?.widthProfile;
+ const sampleOnly=data?.sampleOnly||packetRoute?.sampleOnly;
+ const geometryWarning=result.data?.warning??data?.routeWarning;
+ const hasMappedSegments=segments.some(({wgs84Geometry})=>validLine(wgs84Geometry)||validArea(wgs84Geometry));
+ const checkingPackage=Boolean(setId&&result.data===undefined&&!result.error);
+ const canDraw=!checkingPackage&&!sampleOnly&&!geometryWarning&&(validLine(mapLine)||hasMappedSegments);
  return <section className="stack routeReview">
    <div className="routeSummary"><h1>Tuyến và đoạn</h1><button className="secondary" onClick={()=>setRefresh(v=>v+1)}><RefreshCw size={16} aria-hidden="true"/>Tải lại bản trình</button></div>
    <ResourceState state={state} loading="Đang tải bản trình tim tuyến…"/>
@@ -58,15 +66,17 @@ export function Geometry({project}:{project:string}){
    {data&&<>
      <div className="panel routeSummary routeIdentity"><h2><Route size={21} aria-hidden="true"/>{data.draft.roadName||data.draft.roadCode}</h2><div className="routeIdentityFacts"><StatusPill>{decisions[data.draft.status.toUpperCase()] ?? statusLabel(data.draft.status)}</StatusPill>
        <ShortId value={data.submission.draftId} label="mã bản trình"/></div></div>
-     <div className="routeReviewGrid">
+     <div className="routeReviewGrid" data-route-version={routeVersionId} data-segment-set={setId}>
       <article className="panel routePanel stack">
        <h3><MapPin size={17} aria-hidden="true"/>{routePath?'Bản đồ tuyến đã xác nhận':'Bản đồ tim tuyến đang trình'}</h3>
-       {canDraw?<Suspense fallback={<LoadingState label="Đang tải bản đồ…"/>}><RouteMap line={mapLine} segments={segments} widthProfile={data.widthProfile} selected={current?.id??''} onSelect={setSelected}/></Suspense>
-        :setId && result.data===undefined
+       {canDraw?<Suspense fallback={<LoadingState label="Đang tải bản đồ…"/>}><RouteMap line={mapLine} segments={segments} widthProfile={widthProfile} selected={current?.id??''} onSelect={setSelected}/></Suspense>
+        :checkingPackage
           ? <ResourceState state={result} loading="Đang tải vị trí các đoạn…"/>
-          : <EmptyState title={data.sampleOnly || result.data?.sampleOnly ? 'Tuyến đang dùng hình học minh họa.' : 'Chưa có tọa độ WGS84.'}>
+          : <EmptyState title={geometryWarning??(sampleOnly?'Tuyến đang dùng hình học minh họa.':'Chưa có tọa độ WGS84.')}>
             {segments.length>0 ? 'Bạn vẫn có thể xem các đoạn theo lý trình.' : 'Bản đồ sẽ hiển thị khi có dữ liệu vị trí phù hợp.'}
           </EmptyState>}
+       {canDraw&&current&&!validLine(current.wgs84Geometry)&&!validArea(current.wgs84Geometry)&&
+         <p role="status">Chưa có tọa độ WGS84 cho đoạn {current.sequence}.</p>}
        {data.readiness&&<details className="routeReadiness"><summary>{data.readiness.ready?'Đủ điều kiện trình duyệt':'Cần kiểm tra dữ liệu tim tuyến'}</summary>
         <p>Kiểm tra hệ tọa độ · {statusLabel(data.readiness.crsStatus)}</p>
         {[...new Set([...data.readiness.missingFields,...data.readiness.errors,...data.readiness.warnings])].map(issue=><p key={issue} title={issue}>{reasonLabel(issue)}</p>)}
@@ -91,7 +101,7 @@ export function Geometry({project}:{project:string}){
        </>}
       </aside>
      </div>
-     {localWrites&&data.draft.status==='SUBMITTED'&&<div className="panel routeForm">
+     {capabilities.decideRoadGeometry&&data.draft.status==='SUBMITTED'&&<div className="panel routeForm">
        <h2>Quyết định bản trình</h2>
        <label>Ngày hiệu lực<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
        <label>Lý do quyết định<input value={reason} onChange={event=>setReason(event.target.value)}/></label>

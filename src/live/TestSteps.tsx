@@ -15,7 +15,6 @@ const steps = [
   ['SUPERVISOR','repairs','Xác nhận hoàn tất'],
 ];
 export function TestSteps({project}:{project?:string}){
- if(location.origin!=='http://127.0.0.1:4177')return null;
  return <details className="panel"><summary>Chuẩn bị và tiếp tục luồng test</summary>
  <p>Chọn bước cần thử. Studio mở đúng vai trò ở tab bên cạnh. Bạn duyệt tim tuyến và sửa chữa ngay trong Web Sup.</p>
  <nav className="testSteps">{steps.map(([role,step,label])=>{

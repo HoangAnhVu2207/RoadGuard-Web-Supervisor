@@ -1,7 +1,8 @@
 import {pages,request} from './http';
 export type Project={projectId:string,name:string,projectCode:string,primaryProjectManagerName?:string};
 export type Task={id:string,projectId:string,status:string,planId?:string,operatorId?:string,operatorDisplayName?:string,dueAt?:string,surveyType?:string,instructions?:string,taskCode?:string,latestSubmissionId?:string};
-export type Plan={id:string,projectId:string,plannedAt:string,status:string,surveyType?:string,occurrences?:{id:string,plannedStartAt:string,surveyPlanId?:string,status:string}[]};
+export type Occurrence={id:string,plannedStartAt:string,plannedEndAt?:string,surveyPlanId?:string,status:string,version?:string};
+export type Plan={id:string,projectId:string,plannedAt:string,status:string,surveyType?:string,occurrences?:Occurrence[]};
 export type Dataset={id:string,versionNo:number,integrityStatus:string,submittedAt?:string};
 export type Event={id:string,at:string,label:string,href:string,kind:'survey'|'field'};
 export function projectRoot(id:string){return '/projects/'+encodeURIComponent(id);}
@@ -24,7 +25,10 @@ export function schedule(project:string,plans:Plan[],tasks:Task[],fields:Task[])
    for(const o of occurrences){
      const assigned=tasks.filter(t=>t.planId===(o.surveyPlanId || o.id));
      if(assigned.length){for(const task of assigned)results.set(task.id,{id:task.id,at:o.plannedStartAt,label:taskLabel(task),href:'#/'+project+'/survey/'+task.id,kind:'survey'});}
-     else results.set(o.id,{id:o.id,at:o.plannedStartAt,label:'Kế hoạch bay',href:'#/'+project+'/plan/'+(o.surveyPlanId||plan.id),kind:'survey'});
+     else {
+       const href='#/'+project+'/plan/'+plan.id+(plan.occurrences?.length?'/'+o.id:'');
+       results.set(o.id,{id:o.id,at:o.plannedStartAt,label:'Kế hoạch bay',href,kind:'survey'});
+     }
    }
  }
  for(const task of tasks)if(task.dueAt&&!results.has(task.id))results.set(task.id,{id:task.id,at:task.dueAt,label:'Hạn nộp khảo sát',href:'#/'+project+'/survey/'+task.id,kind:'survey'});

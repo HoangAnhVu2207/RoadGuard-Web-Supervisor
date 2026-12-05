@@ -1,19 +1,17 @@
+import {useCallback,useRef,useState} from 'react';
 import {FileText,MapPinned} from 'lucide-react';
 import {request} from './http';
 import {dateTime,useResource} from './resource';
 import {EmptyState,ResourceState} from './ResourceState';
 import {ShortId,StatusPill} from './RecordMeta';
 import {defectName,reasonLabel,statusLabel} from './labels';
+import {CoverageConfirmation,CoveragePdf,provenanceLabel,sourceLabel} from './CoverageActions';
+import {coverageDocuments,roadCoverage} from './coverage.api';
+import {usePreviewConfig} from './preview';
 import './Records.scss';
 import './Coverage.scss';
 
-type Scope = {obligationId:string;roadSectionId:string;locationVersion:string;from:number;to:number;packageName?:string;defectTypeCode?:string};
-type Coverage = {scopes:Scope[];sources:{kind:string;id:string;from?:string;to?:string;provenance:string}[];history:{id:string;reason:string;confirmedAtUtc:string;actorDisplay?:string}[]};
-type Documents = {items:{id:string;documentNo:string;handoverDate:string;fileId?:string;isMapped:boolean}[]};
 type DatasetCoverage = {methodVersion:string;items:{scope:{targetBand:string;segmentIds:string[]};positionCoverage:string;qualityCoverage:string;overallCoverage:string;coverageStatus?:string;reasons:string[]}[]};
-
-const sourceLabel: Record<string,string> = {HANDOVER:'Hồ sơ bàn giao', WARRANTY:'Hồ sơ bảo hành', ROAD_GEOMETRY:'Tim tuyến'};
-const provenanceLabel: Record<string,string> = {TEST_ONLY:'Dữ liệu kiểm thử', REAL_SOURCE:'Nguồn thực tế'};
 
 export function DatasetCoverageView({dataset}: {dataset:string}) {
   const path = '/datasets/'+dataset+'/coverage';
@@ -31,11 +29,40 @@ export function DatasetCoverageView({dataset}: {dataset:string}) {
 }
 
 export default function RoadCoverage({project}: {project:string}) {
-  const path = '/projects/'+project;
-  const coverage = useResource(path+'/road-coverage',signal => request<Coverage>(path+'/road-coverage',{signal}));
-  const documents = useResource(path+'/handover-documents',signal => request<Documents>(path+'/handover-documents',{signal}));
+  const {capabilities} = usePreviewConfig();
+  const coverage = useResource(project+'/road-coverage',signal=>roadCoverage(project,signal));
+  const documents = useResource(project+'/handover-documents',signal=>coverageDocuments(project,signal));
+  const [saved,setSaved] = useState('');
+  const [pendingCommand,setPendingCommand] = useState<string>();
+  const commandOwner = useRef<string | undefined>(undefined);
+  const allowWrites = capabilities.manageRoadCoverage && coverage.data && documents.data;
+  function beginCommand(id:string) {
+    if (commandOwner.current && commandOwner.current!==id) return false;
+    commandOwner.current = id;
+    setPendingCommand(id);
+    return true;
+  }
+  const endCommand = useCallback((id?:string)=>{
+    if (id && commandOwner.current!==id) return;
+    commandOwner.current = undefined;
+    setPendingCommand(undefined);
+  },[]);
+  function onRefresh() {
+    endCommand();
+    setSaved('');
+    coverage.retry();
+    documents.retry();
+  }
+  function onSaved(message:string) {
+    onRefresh();
+    setSaved(message);
+  }
+  const callbacks = {onRefresh,onSaved,pendingCommand,beginCommand,endCommand};
   return <section className="stack roadCoverage">
-    <header className="supFeatureTitle"><h1>Phạm vi tuyến</h1></header>
+    <header className="supFeatureTitle">
+      <h1>Phạm vi tuyến</h1>
+    </header>
+    {saved && <p className="coverageSaved" role="status">{saved}</p>}
     <section className="stack coverageSection">
       <h2>Nghĩa vụ theo đoạn</h2>
       <ResourceState state={coverage} loading="Đang tải nghĩa vụ theo đoạn…"/>
@@ -44,8 +71,10 @@ export default function RoadCoverage({project}: {project:string}) {
         <header><h3>{row.packageName || (row.defectTypeCode ? defectName(row.defectTypeCode) : 'Nghĩa vụ kiểm tra')}</h3>
           <ShortId value={row.obligationId} label="mã nghĩa vụ"/></header>
         <p className="recordFacts"><MapPinned size={16} aria-hidden="true"/>Mốc {row.from.toLocaleString('vi-VN')}–{row.to.toLocaleString('vi-VN')}</p>
+        <p className="recordFacts">Bề ngang {row.offsetFrom.toLocaleString('vi-VN')}–{row.offsetTo.toLocaleString('vi-VN')} m</p>
         <div className="recordFacts">Đoạn <ShortId value={row.roadSectionId} label="mã đoạn"/>
-          Phiên bản vị trí <ShortId value={row.locationVersion} label="mã phiên bản"/></div>
+          Phiên bản vị trí <ShortId value={row.locationVersion} label="mã phiên bản"/>
+          Phạm vi <ShortId value={row.scopeHash} label="mã phạm vi"/></div>
       </article>)}</div>
     </section>
     <section className="stack coverageSection">
@@ -53,29 +82,46 @@ export default function RoadCoverage({project}: {project:string}) {
       <ResourceState state={documents} loading="Đang tải hồ sơ bàn giao…"/>
       {documents.data?.items.length === 0 && <EmptyState title="Chưa có hồ sơ bàn giao."/>}
       <div className="recordGrid">{documents.data?.items.map(row => <article key={row.id} className="recordCard stack">
-        <header><h3>{row.documentNo}</h3><StatusPill>{row.isMapped ? 'Đã đối chiếu' : 'Chờ đối chiếu'}</StatusPill></header>
+        <header><h3>{row.documentNo}</h3><StatusPill>{row.isMapped ? 'Có xác nhận phạm vi' : 'Chờ đối chiếu'}</StatusPill></header>
         <p className="recordFacts">Ngày bàn giao {row.handoverDate}</p>
         {row.fileId ? <a className="secondary recordLink" href={'/api/v1/files/'+row.fileId+'/content'} target="_blank" rel="noreferrer">
           <FileText size={16} aria-hidden="true"/>Xem PDF bàn giao
         </a> : <p className="coverageNote">Chưa đính kèm PDF.</p>}
+        {allowWrites && row.canAttachFile && !row.fileId && !row.isMapped &&
+          <CoveragePdf project={project} target={{purpose:'DOCUMENT',document:row}} {...callbacks}/>}
       </article>)}</div>
+      {allowWrites && documents.data?.items.length===0 &&
+        <CoveragePdf project={project} target={{purpose:'DOCUMENT'}} {...callbacks}/>}
     </section>
     {coverage.data && <section className="panel stack coverageSection">
       <h2>Nguồn dùng để đối chiếu</h2>
       {coverage.data.sources.length === 0 && <EmptyState title="Chưa có nguồn đối chiếu."/>}
       {coverage.data.sources.map(row => <div className="coverageRow" key={row.kind+row.id}>
         <strong>{sourceLabel[row.kind] ?? 'Hồ sơ đối chiếu'}</strong>
-        <div className="recordFacts"><ShortId value={row.id}/><span>{row.from || 'Chưa có ngày đầu'} – {row.to || 'Chưa có ngày cuối'}</span>
+        <div className="recordFacts"><ShortId value={row.id}/>
+          {(row.from || row.to) && <span>{row.from}{row.to && ' – '+row.to}</span>}
           {row.provenance && <span title={row.provenance}>{provenanceLabel[row.provenance] ?? 'Chưa rõ nguồn gốc'}</span>}
         </div>
+        {row.fileId && <a className="secondary recordLink" href={'/api/v1/files/'+row.fileId+'/content'} target="_blank" rel="noreferrer">
+          <FileText size={16} aria-hidden="true"/>Xem PDF nguồn
+        </a>}
       </div>)}
+      {allowWrites && <CoveragePdf project={project} target={{purpose:'MAINTENANCE_BASIS'}} {...callbacks}/>}
+      {allowWrites && documents.data && <CoverageConfirmation coverage={coverage.data} documents={documents.data.items} {...callbacks}/>}
     </section>}
     <section className="panel stack coverageSection">
       <h2>Lịch sử xác nhận</h2>
       {coverage.data?.history.length === 0 && <EmptyState title="Chưa có xác nhận phạm vi."/>}
       {coverage.data?.history.map(row => <div className="coverageRow" key={row.id}>
-        <strong>{row.actorDisplay || 'Chưa có tên người xác nhận'}</strong>
+        <div className="recordFacts"><strong>{row.actorDisplay || 'Chưa có tên người xác nhận'}</strong>
+          <StatusPill>{provenanceLabel[row.provenance] ?? row.provenance}</StatusPill>
+          <ShortId value={row.id} label="mã xác nhận"/>
+        </div>
         <p>{dateTime(row.confirmedAtUtc)}{row.reason && ' · '+row.reason}</p>
+        <p className="recordFacts">{dateTime(row.applicableFromUtc)} đến trước {dateTime(row.applicableToUtc)}
+          <span>{sourceLabel[row.sourceKind]}</span><ShortId value={row.sourceId} label="mã nguồn"/>
+          {row.supersedesId && <><span>Thay xác nhận</span><ShortId value={row.supersedesId} label="mã xác nhận trước"/></>}
+        </p>
       </div>)}
     </section>
   </section>;

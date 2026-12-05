@@ -1,4 +1,6 @@
 .personnelTools, .personnelCard { display: grid; gap: 12px; background: #fff; border: 1px solid var(--line); }
+.personnelTitle, .personnelActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.supPersonnel :is(button,a.recordLink), .personnelDrawer :is(button,a.recordLink) { min-height: 44px; }
 .personnelTabs { display: flex; flex-wrap: wrap; gap: 5px; }
 .personnelTabs button { min-height: 44px; padding: 7px 11px; border-radius: 8px; color: var(--muted); }
 .personnelTabs button[aria-pressed='true'] { background: #fff0e4; color: var(--accent); font-weight: 680; }
@@ -21,7 +23,7 @@
 }
 .personnelDrawer {
   position: fixed; inset: 0 0 0 auto; max-width: 100%; width: 395px; max-height: 100dvh; height: 100dvh;
-  margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); background: #fff; color: var(--ink);
+  margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); background: #fff; color: var(--ink); overflow: auto;
   &::backdrop { background: #2c211b54; }
   article { padding: 18px; overflow-wrap: anywhere; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -29,7 +31,19 @@
   dl { margin: 15px 0 0; }
   dt { color: var(--muted); font-size: 13px; }
   dd { margin: 3px 0 13px; }
+  > article > .resourceState, > article > .recordLink { margin-block: 8px; }
 }
+.personnelPager { align-items: center; }
+.personnelForm, .personnelForm fieldset { display: grid; gap: 10px; min-width: 0; }
+.personnelForm fieldset { border: 0; padding: 0; margin: 0; }
+.personnelForm label { display: grid; gap: 4px; }
+.personnelForm :is(input:not([type='checkbox']),select,textarea) { min-height: 44px; width: 100%; }
+.personnelForm .personnelInviteProjects { border-block-start: 1px solid var(--line); }
+.personnelInviteProjects label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.personnelInviteProjects input { width: 20px; height: 20px; }
+.personnelAccount { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.personnelAccount h3, .personnelForm p { margin: 0; }
+.personnelNotice { padding: 8px 10px; border-left: 3px solid var(--accent); background: #fff5ec; margin: 0; }
 @media (max-width: 690px) {
   .personnelList { grid-template-columns: minmax(0,1fr); }
 }

@@ -4,3 +4,38 @@
 .coverageRow + .coverageRow { border-top: 1px solid var(--line); padding-top: 9px; }
 .coverageRow p { margin: 4px 0 0; }
 .coverageSection .recordFacts svg { flex-shrink: 0; color: var(--accent); }
+.roadCoverage :is(.secondary, .primary, summary) { min-height: 44px; }
+.coverageRow .recordLink { margin-top: 5px; }
+.coverageSaved {
+  border: 1px solid #c5dac2;
+  border-radius: 9px;
+  background: #f0f8ef;
+  color: #275a35;
+  margin: 0;
+  padding: 10px 12px;
+}
+.coverageEdit {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  summary { cursor: pointer; padding-block: 11px; font-weight: 650; }
+}
+.coverageForm {
+  padding-bottom: 12px;
+  fieldset {
+    display: grid;
+    gap: 10px;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  label { display: grid; gap: 4px; min-width: 0; }
+  :is(input,textarea,select) { min-width: 0; width: 100%; min-height: 44px; }
+  button { justify-self: start; }
+  [role="alert"] { color: var(--danger,#a62c23); overflow-wrap: anywhere; }
+}
+.coverageFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  gap: 10px;
+}

@@ -5,6 +5,9 @@
 .projectSheet legend { color:#673317; font-weight:650; padding:0 4px; }
 .projectFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .projectSheet input { max-width:100%; width:100%; }
+.projectFieldError, .projectFieldHint { margin:6px 0 0; font-size:13px; }
+.projectFieldError { color:#9c2f18; }
+.projectSheet [aria-invalid='true'] { border-color:#9c2f18; }
 .projectDocument { display:flex; flex-wrap:wrap; align-items:center; gap:14px; justify-content:space-between; border:1px solid var(--line); border-radius:10px; padding:12px; overflow-wrap:anywhere; }
 @media(max-width:540px) { .projectFields { grid-template-columns:minmax(0,1fr); } }
 

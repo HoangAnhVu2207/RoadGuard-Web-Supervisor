@@ -1,0 +1,7 @@
+.lifecycleActions {
+  min-width: 0;
+  label { display: grid; gap: 5px; min-width: 0; }
+  select, textarea { width: min(100%,480px); min-height: 44px; min-width: 0; }
+  .recordActions { justify-content: flex-start; }
+  [role='alert'] { color: var(--danger,#a62c23); overflow-wrap: anywhere; }
+}

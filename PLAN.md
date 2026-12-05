@@ -1,39 +1,78 @@
 # Kế hoạch triển khai RoadGuard Web Supervisor
 
-[Đặc tả](SPEC.md) · [Thiết kế](DESIGN.md) · [Checklist](TASKS.md) · [Ma trận API](docs/API-SUP.md)
+> Khi thực thi, dùng Superpowers Executing Plans và đi theo thứ tự T01–T18 trong checklist. Mỗi task có ca kiểm và điều kiện chuyển bước.
 
-| Giai đoạn | Công việc theo thứ tự | Điều kiện chuyển bước |
+**Mục tiêu** Hoàn tất luồng tạo dự án đến xác nhận sửa chữa Normal trên Docker, lặp lại trên dự án demo Ubuntu, rồi nghiệm thu các chức năng Supervisor còn lại theo ma trận.
+
+**Kiến trúc** Tiếp tục trên WebHoangHai từ `ui-v2`. Web Supervisor thao tác qua WebSession và proxy cùng origin. Studio cung cấp dữ liệu thử bằng phiên riêng của PM, Operator, Crew và Reporter. Quyền, trạng thái và version của tài nguyên được xác thực ở BE.
+
+**Nền tảng** React, Vite, TypeScript, SCSS, MapLibre GL JS, GSAP và Playwright theo lockfile của repo.
+
+**Đặc tả** [SPEC.md](SPEC.md) · [DESIGN.md](DESIGN.md) · [CLARIFY.md](CLARIFY.md#đề-xuất-cho-bước-tiếp-theo-từ-ui-v2) · [Ma trận API](docs/API-SUP.md) · [Checklist chi tiết](TASKS.md) · [Product Design Audit](UI_UX_AUDIT.md)
+
+## Mốc hiện tại
+
+- Nhánh `codex/sup-workflow` bắt đầu từ `ui-v2` (`fed5896` trên `main`). `rollback/ui-v1` giữ mốc `6dae17e`. [Mốc khôi phục](SPEC.md#hai-mốc-để-quay-lại-bằng-github-desktop)
+- Lượt audit 35/35 Playwright là mốc `ui-v2`. Bản bàn giao chạy clip mới đến `Confirmed`, đối chiếu Case có ảnh và tuyến ứng viên, vẽ bộ đoạn WGS84 thật. Kết quả và mức kiểm chứng của từng task nằm trong checklist. [Bằng chứng audit](UI_UX_AUDIT.md) · [Checklist](TASKS.md)
+- Docker dùng Web Sup `127.0.0.1:4177`, Studio `https://localhost:8744` và BE `https://localhost:38443` từ mã `c7f5c721`. Preview `localhost:4178` và `https://localhost:8743` dùng BE Ubuntu. SHA BE/AI Ubuntu đang chạy chưa xác minh qua host. [Ma trận và nguồn](docs/API-SUP.md#nguồn-contract)
+- Luồng chính dùng `1123-doan-02-01.mp4`, khoảng 44 giây, 44 cue GPS nhúng. Đối chiếu offline 44 tọa độ với `1123.centerline-smoothed.geojson` cho khoảng cách đến tim tuyến có trung vị 0,8 m và lớn nhất 7,4 m. Dùng PDF bàn giao demo Kênh Đông cùng GeoJSON, kiểm phạm vi đoạn theo kết quả BE công bố. Ba phần DJI hiện có dài 65,065 / 65,065 / 61,436 giây. Bài kiểm toàn bộ DJI với giới hạn 60 giây dùng bốn phần và kiểm GPS tại điểm cắt. [Bộ clip](E:/RoadGuardTestsTemp/studio-sup-fixtures) · [Tuyến và PDF](E:/RoadGuard-AI-LocalTest/RoadGuard-FE-FT95/assets)
+
+## Trình tự triển khai
+
+| Chặng | Task | Kết quả để chuyển chặng |
 | --- | --- | --- |
-| 0 · Rà hiện trạng | Đối chiếu role, controller, DTO, FE cũ, nhánh tham chiếu, Swagger Docker và tài sản D/E. | Mâu thuẫn Sup/PM và giới hạn dữ liệu có bằng chứng, kết quả ghi trong CLARIFY và API-SUP. |
-| 1 · Đặc tả | Khóa 13 màn và hạ tầng chung, route, thiết kế, quyền, cấu trúc thư mục và điểm cần xác minh. | AGENTS, DESIGN, SPEC và ma trận nhất quán. |
-| 2 · Chia task | Gắn từng task với tệp dự kiến, API và bài test. Chốt thứ tự prototype, review, Docker, Ubuntu. | Mỗi flow có chủ thể, đầu vào, trạng thái và bằng chứng đọc lại. |
-| 3 · Xem và duyệt UI | Tạo app riêng từ các phần đã hoạt động của Web Sup. Dựng shell, lịch, nhiệm vụ và lần lượt đủ 13 màn trên mock. Chạy Playwright và rà UI 1440/390. | Có bản xem trước có thể thao tác, mở đúng route, dùng tiếng Việt và đầy đủ trạng thái để người dùng duyệt. |
-| 4 · API thật và E2E | Nối WebAuth, lịch và nhiệm vụ trước. Sau đó nối dự án/PDF, tuyến và đoạn, khảo sát/video/AI, Case, Normal, vòng đời/phạm vi, báo cáo, nhân sự và drone. Chạy theo thứ tự trên Docker, rồi đối chiếu Ubuntu bằng dữ liệu thử đã có và kịch bản được phép. | Đọc được dữ liệu thật, mỗi mutation đã kiểm quyền và GET lại, các tình huống lỗi có bằng chứng trình duyệt. |
-| 5 · Bàn giao | Ghi phiên bản, route, phạm vi, đường dẫn bằng chứng, công việc còn chờ. Cập nhật knowledge space FE. | Có thể chạy lại bài nhanh và trình diễn. Báo kết quả dưới từng môi trường. |
+| 1 · Luồng chính trên Docker | T01–T06 | Sup tạo dự án và duyệt tim tuyến. Operator nộp clip mới, AI trả ảnh và GPS. Crew đo và sửa, Sup đọc lại hạng mục `Confirmed` cùng lịch sử. |
+| 2 · Thao tác trên Web Sup | T07–T08 | Từ lịch hoặc thông báo mở đúng hồ sơ. Màn xem AI và sửa chữa dùng được ở 1440 px và 390 px, kể cả khi tải lại hoặc đổi dự án. |
+| 3 · Đối chiếu Ubuntu | T09–T10 | Preview dùng cấu hình theo môi trường. Một dự án demo qua PDF, tim tuyến, clip, AI/GPS và hai quyết định Normal với bằng chứng GET. |
+| 4 · Hoàn tất phạm vi và bàn giao | T11–T18 | Có ca kiểm cho 13 màn, các thao tác Supervisor đã xác định trong ma trận và hướng dẫn để FE tự chạy lại. |
 
-## Nền tảng dự kiến
+## Ràng buộc khi thực thi
 
-Dùng React, TypeScript, Vite và SCSS, ưu tiên tái sử dụng cấu hình và lockfile của Web Sup đã chạy. Giữ Lucide, MapLibre GL JS, GSAP và `@gsap/react`. Cân nhắc Radix cho điều khiển phức tạp và TanStack Table với bảng có phân trang, lọc và danh sách lớn. Bắt đầu với `Intl` cho giờ Việt Nam và định dạng số, thêm date-fns nếu lịch cần tính toán múi giờ có kiểm chứng. Tách tải theo route, để MapLibre và player ngoài luồng đăng nhập/lịch, đo bundle thực trước khi chia chunk thêm.
-
-Chuyển các logic đang có gồm WebSession, bản đồ, video, ảnh riêng tư, báo cáo, và fixture có giá trị. Giữ smoke cũ làm mốc. Tham khảo nhánh FE Drone về đọc preview/Range và geometry. Dùng hệ thiết kế của dự án mới cho trình bày và thao tác.
+- Kiểm method, route, DTO, role, trạng thái và version theo ma trận và nguồn BE trước khi nối lệnh. Mỗi lệnh mới kiểm allowlist của profile chạy và quyền ở BE. Các operation `VERIFY_SCOPE_BEFORE_UI` cần đối chiếu controller, guard và kết quả runtime trước khi có nút trong Web Sup. PM thẩm định AI/Report, giao việc và xét minh chứng bằng phiên riêng.
+- Tái sử dụng adapter dưới `src/live`, giữ component `.tsx` và `.scss` liền kề. Khi sửa UI, dùng `design-taste-frontend` và hướng dẫn GSAP React/Performance đã ghi trong quy tắc repo. Bố cục cam ấm `#EA580C` / `#C2410C`, nền `#FAF7F2`, viền `#E7DFD5`, lịch tuần ở đầu và sidebar bốn nhóm. Giữ MapLibre và player tải theo màn, GSAP theo phạm vi component và chế độ giảm chuyển động. [Thiết kế](DESIGN.md) · [Quy tắc repo](AGENTS.md)
+- Trước phần sửa hành vi, tái hiện bằng ca Playwright tập trung. Sau task, chạy lại ca đó, các ca liên quan và `npm run build` nếu có sửa TS/SCSS. Rà một lượt theo SPEC và ma trận API, một lượt theo tiêu chí Product Design của task trên trình duyệt. [Tiêu chí từng task](TASKS.md)
+- Mỗi lệnh ghi kiểm WebSession, CSRF, version và idempotency theo contract, sau đó GET đọc lại. Mỗi kịch bản thật ghi thời điểm, FE/BE/AI đã xác minh, vai trò, ID tài nguyên và kết quả. Lưu hồ sơ chạy, tài khoản và video thử trong thư mục fixture riêng của máy.
+- Với Ubuntu, dùng phạm vi demo được giao, mở đúng nhóm lệnh cần chạy và kiểm origin thật. Quy trình vận hành áp dụng nếu phát sinh thay đổi release, dữ liệu hoặc cấu hình host. [Quy tắc vận hành](C:/Users/HoangAnhVu/.codex/worktrees/3ded/RoadGuardSystem/deploy/server/SERVER-RULES.md)
 
 ## Nghiệm thu
 
-| Luồng | Dữ liệu và điều kiện xong |
+Mỗi task có mục **Nghiệm thu** tham chiếu tiêu chí P0–P2 của Product Design Audit. Với màn chạm tới, chụp trạng thái trước và sau ở 1440 × 900 và 390 × 844, kiểm thao tác được nêu trong task và trạng thái tải, rỗng, lỗi có liên quan. Task nền tảng ghi bằng chứng build, phiên hoặc API cùng màn dùng kết quả. [Product Design Audit](UI_UX_AUDIT.md)
+
+Để đánh dấu task đạt, lưu tên ca Playwright, kết quả thực chạy, môi trường, ID và kết quả GET sau lệnh ghi. Ca bị bỏ qua hoặc thiếu fixture vẫn chờ nghiệm thu. Sửa sai lệch trong phạm vi rồi kiểm lại trước khi chuyển bước phụ thuộc. Kết quả 35/35 là mốc của `ui-v2`. T18 dùng kết quả mới của cả 18 task để rà hồi quy và cập nhật bảng Before vs. After.
+
+| Hạng mục | Bằng chứng cần có |
 | --- | --- |
-| Phiên và điều hướng | Đăng nhập Supervisor, đổi dự án giữ module, lịch và thông báo mở đúng hồ sơ, tải lại khôi phục ngữ cảnh, hết phiên có đường đăng nhập lại. PM không dùng được lệnh chỉ dành Sup và ngược lại. |
-| PDF, tuyến và đoạn | Supervisor tải PDF qua multipart và đọc được ETag, chờ VERIFIED rồi tạo dự án. PM trình GeoJSON, Sup xác nhận hoặc trả, PM chia và công bố đoạn. MapLibre hiện đúng phiên bản, lý trình và hình viền. Kiểm cả sai CRS và thiếu dữ liệu. |
-| Khảo sát và GPS | Baseline, Ad hoc và nhiệm vụ giao một đoạn có fixture riêng. Cắt tối đa 60 giây, dịch cue về timeline mỗi clip và giữ GPS nhúng. Kiểm timestamp đầu, giữa, cuối và biên cue. Operator upload từng clip. Sup đọc job thật, range, ảnh, bbox và GPS drone đúng attempt. Kiểm video lỗi preview, hết dữ liệu, thiếu GPS và ca đủ nguồn. |
-| AI đến Normal | PM chọn/ghép đúng nguồn và giao đo đạc, Crew nộp bằng chứng, PM duyệt và gửi hồ sơ, Sup duyệt ban đầu. PM giao sửa, Crew nộp ảnh trước/sau, PM xem và Sup xác nhận. Tải lại lịch sử, nội dung ảnh và trạng thái cuối. Thử stale version, gửi lại lệnh đã chấp nhận và dữ liệu ngoài scope. |
-| Reporter đến theo dõi | Reporter nộp ảnh và GPS fixture hợp lệ, Sup mở đúng ảnh/candidates và triage/định tuyến, PM đối chiếu và xử lý, Sup thấy kết quả qua endpoint được phép. Kiểm GPS thiếu, ảnh thiếu, Case chưa gán và phản ánh riêng tư. |
-| Quản trị và báo cáo | Các lệnh dự án, phạm vi, vòng đời, người dùng, drone và export có role, trạng thái, lỗi và bằng chứng cụ thể. Thử xuất thành công và trạng thái hàng đợi/lỗi. |
+| Phiên và lịch | Supervisor đăng nhập, mở lịch đúng dự án và giờ Việt Nam. Thử phiên hết hạn, quyền sai, chuyển tuần, nút Hôm nay, Back và thông báo dẫn đúng hồ sơ. Đọc occurrence và trạng thái theo dữ liệu BE. |
+| PDF và tuyến | Browser dùng URL S3 hợp lệ, đọc ETag, complete và GET `VERIFIED`. GET dự án mở đúng PDF. Duyệt/trả tim tuyến theo version, đọc lại trạng thái. MapLibre hiện đúng `routeVersionId` và `segmentSetId`. |
+| Nộp clip và AI | Ghi project, task, video, dataset, work, job, attempt và thời gian upload/xử lý. Ca có GPS kiểm mốc đầu, giữa, cuối và biên cue, ảnh/khung khớp với phát hiện. Kiểm Range `206`, preview lỗi và ca thiếu GPS. |
+| Normal | Đọc lại `AwaitingApproval` → `ReadyToAssign` → `Reviewed` → `Confirmed` tại các điểm quyết định tương ứng. Kiểm lịch sử, minh chứng đo đạc, trước/sau, phiên khác thấy trạng thái mới và không ghi thêm lịch sử khi replay cùng lệnh theo contract. |
+| Phản ánh và mở rộng | Case có ảnh, GPS theo từng nguồn và lịch sử định tuyến. Kiểm phạm vi tuyến với WGS84 thật, Fast Track, yêu cầu chỉnh, dự án, vòng đời, báo cáo, nhân sự và drone theo vai trò được xác nhận. |
+| Giao diện | Rà 13 màn trên Chrome ở 1440 × 900 và 390 × 844. Đối chiếu lịch với bản tham chiếu `4176/#/calendar`. Kiểm tràn ngang, lỗi console, Tab/focus, mở ảnh, retry và trạng thái tải/rỗng/lỗi. Phân cấp thị giác, dễ thao tác, bố cục đáp ứng, trạng thái và tương tác cần đạt riêng từng tiêu chí ≥ 9/10. Chỉ ghi chức năng 10/10 khi có bằng chứng cho từng thao tác trong phạm vi. Tối đa bốn vòng hiệu chỉnh theo rubric đã duyệt. [Audit mốc](UI_UX_AUDIT.md) |
 
-Mỗi task chạy kiểm tra có liên quan, so với SPEC và DESIGN rồi cập nhật checklist. Các luồng UI có Playwright chạy nhanh dạng headless và chế độ headed, có độ trễ đề xuất 350 ms để quan sát. Video trình diễn hoặc trace theo cấu hình, ảnh chụp không chứa mật khẩu, cookie và URL ký.
+## Lệnh chạy
 
-Kiểm typecheck, build, console, overflow, focus, keyboard, trạng thái tải/rỗng/lỗi tại 1440 px và 390 px. Cố định player khi chọn phát hiện, kiểm không dịch vị trí cuộn hơn sai khác do trình duyệt gây ra. Chụp màn, làm hai lượt review, chấm phân cấp thị giác, dễ dùng, responsive và trạng thái tối thiểu 9/10. Độ đủ chức năng chỉ đạt 10/10 khi mỗi thao tác nghiệp vụ trong phạm vi có bài qua. Sửa và đo lại các màn chưa đạt, tối đa bốn vòng báo cáo theo đề xuất thiết kế. Ghi số đo thực và phần không tái hiện được.
+Từ thư mục WebHoangHai, dùng Node.js 24. Suite mock dùng cổng 4176 theo cấu hình hiện tại. Kiểm preview đang phục vụ build cần test trước khi dùng lại cổng này.
 
-## Chạy trên các môi trường
+```powershell
+npm ci
+npm run build
+npm run test:fast
+```
 
-- **Mock:** UI đầy đủ với adapter giả và fixtures cho các nhánh chính. Dữ liệu hoàn toàn cục bộ.
-- **Docker:** API, SQL, MinIO và worker AI phải sẵn sàng khi chạy toàn luồng. Swagger hiện dùng 38443, Studio multi-role ở 8744. Ưu tiên một dự án thử riêng, tệp tối đa 60 giây. Khôi phục qua project/dataset ID khi upload đã hoàn tất.
-- **Ubuntu:** Dùng FE local qua cùng cấu hình WebSession và proxy đã kiểm. So sánh đọc lại fixture DEMO, health và các request cần xác minh. Khi scope test cho phép tạo mới, dùng project DEMO riêng và theo dõi endpoint/S3 CORS ở đúng Origin. Kết quả local và Ubuntu cần ghi rõ SHA/phiên bản đã xác nhận, thời điểm, phạm vi và số bài.
+Khi Docker và Studio đã sẵn sàng, mở preview Docker theo README. Chạy bộ đọc và điều hướng trước khi tạo dữ liệu. [Khởi động Docker](README.md#chạy-với-roadguard-docker)
+
+```powershell
+$env:RG_SUP_ENV = 'docker'
+npx playwright test -c playwright.supervisor.config.ts supervisor.spec.ts login-visual.spec.ts ux-audit.spec.ts
+```
+
+Sau khi hoàn thiện bộ fixture và runner tại T02–T06, chạy luồng thật ở chế độ headless. Dùng `-Demo` để mở Chrome có độ trễ 350 ms. Hai lần chạy mới tạo hai dự án thử. Dùng `-ResumeProject` và `-ResumeDataset` của runner để tiếp tục sau khi đã nộp clip, theo điều kiện của T06. [Runner](tools/run-docker-flow.ps1)
+
+```powershell
+$env:RG_LOCAL_PDF = 'E:/RoadGuard-AI-LocalTest/RoadGuard-FE-FT95/assets/handover-demo/RG-DEMO-KENH-DONG-handover-DEMO.pdf'
+$env:RG_LOCAL_ROUTE = 'E:/RoadGuard-AI-LocalTest/RoadGuard-FE-FT95/assets/routes/1123.centerline-smoothed.geojson'
+$env:RG_LOCAL_VIDEO = 'E:/RoadGuardTestsTemp/studio-sup-fixtures/1123-doan-02-01.mp4'
+.\tools\run-docker-flow.ps1
+```
+
+T09 bổ sung cấu hình demo và test Ubuntu. Đối chiếu health, revision và WebSession trên preview `4178`, sau đó chạy kịch bản T10 với đúng origin và dữ liệu demo. Khi quay lại bản FE cũ, chọn `rollback/ui-v1` trong GitHub Desktop rồi build lại. [Cách chọn phiên bản](README.md#chọn-phiên-bản-bằng-github-desktop)

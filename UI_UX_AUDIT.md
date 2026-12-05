@@ -52,7 +52,7 @@
 4. Chụp lại 13 màn ở hai viewport, chạy ca tương tác và ghi kết quả đo trong bảng nghiệm thu.
 
 
-## Before vs. After Verification Table
+## Before vs. After Verification Table · Mốc ui-v2
 
 Kiểm lại trên Chrome với bản dựng mới và phiên Supervisor của Docker local. Có 30 lượt chụp, gồm 13 màn ở hai kích thước và 4 lượt kiểm tra bổ sung cho chi tiết nhiệm vụ và thông báo. **0/30 tràn ngang, 0 lỗi console hoặc JavaScript, 0 yêu cầu cùng origin thất bại trong lượt chụp.** Trước khi sửa, màn Vòng đời rộng 413 px ở viewport 390 px. Sau khi sửa, chiều rộng tài liệu khớp viewport ở cả 30 lượt và thanh điều hướng desktop cao 900 px với nội dung vừa khung 900 px. [Số đo trước](E:/RoadGuardTestsTemp/sup-ux-20261205/before/results.json) · [Số đo sau](E:/RoadGuardTestsTemp/sup-ux-20261205/after/results.json)
 
@@ -73,3 +73,43 @@ Playwright đạt **35/35**, gồm luồng Docker tạo dự án với PDF, PM t
 Phản ánh trong phạm vi tài khoản Docker hiện ở trạng thái rỗng. Với bản đồ, dữ liệu thật trong lượt chụp có lý trình và các đoạn công bố nhưng thiếu hình học WGS84. Hai ca riêng dùng WGS84 giả lập để xác nhận MapLibre vẽ tim tuyến, chọn đoạn, thu phóng và đặt lại góc nhìn ở 1440 px và 390 px. [Bản đồ desktop](E:/RoadGuardTestsTemp/sup-ux-20261205/playwright-verified/supervisor-MapLibre-vẽ-tuy-b5a2e-ạn-có-tọa-độ-WGS84-ở-1440px/map.png) · [Bản đồ mobile](E:/RoadGuardTestsTemp/sup-ux-20261205/playwright-verified/supervisor-MapLibre-vẽ-tuy-e3017-oạn-có-tọa-độ-WGS84-ở-390px/map.png)
 
 Ảnh kiểm thử cuối của lịch, ảnh minh chứng và hai nút chuyển phát hiện. [Lịch desktop](E:/RoadGuardTestsTemp/sup-ux-20261205/after/01-calendar-1440.png) · [Lịch mobile](E:/RoadGuardTestsTemp/sup-ux-20261205/after/01-calendar-390.png) · [Minh chứng desktop](E:/RoadGuardTestsTemp/sup-ux-20261205/proof-1440.png) · [Minh chứng mobile](E:/RoadGuardTestsTemp/sup-ux-20261205/proof-390.png)
+
+## Rà soát kế hoạch theo Product Design
+
+**05/12/2026, giờ Việt Nam.** Kết quả ở bảng trên thuộc mốc `ui-v2`. Lượt rà kế hoạch đối chiếu từng tiêu chí P0–P2 với các thao tác và bằng chứng cần có trong T01–T18. T18 nghiệm thu toàn bộ màn và phiên dùng chung trên bản sẽ bàn giao. [Kế hoạch](PLAN.md#nghiệm-thu) · [Checklist](TASKS.md)
+
+- Lịch tham chiếu có lưới tuần và cột Cần duyệt ở desktop. Ở 390 px, các nhóm ngày đẩy phần lớn Cần duyệt xuống dưới. T07 kiểm nút mở hàng đợi ngay màn đầu, đích đi thẳng và Back giữ tuần, chế độ và dự án. [Lịch tham chiếu](http://127.0.0.1:4176/#/calendar)
+- Tab preview `4178` dừng ở màn đăng nhập với thông báo **Không kết nối được máy chủ. Vui lòng thử lại.** T09 kiểm kết nối của preview, phiên và thông báo khôi phục. Kết quả luồng Ubuntu được ghi tại T10 sau khi truy cập được bằng WebSession.
+- Kết quả của T01–T18 ghi môi trường, kích thước, tiêu chí P0–P2, ca Playwright và kết quả GET sau lệnh ghi. Các ca cần thêm dữ liệu có điều kiện cụ thể trong checklist. [Checklist nghiệm thu](TASKS.md#kết-quả-nghiệm-thu-ngày-05122026)
+
+## Before vs. After Verification Table · Bản bàn giao 05/12/2026
+
+Chrome kiểm **34 lượt** trên Docker, gồm **13 màn ở cả 1440 × 900 và 390 × 844**, cộng tám lượt kiểm chi tiết. Ghi nhận **0 lượt tràn ngang, 0 lỗi JavaScript hoặc console cấp error và 0 yêu cầu cùng origin thất bại**. Hai cảnh MapLibre có cảnh báo WebGL từ trình dựng ảnh, tuyến và thao tác chọn đoạn vẫn hoạt động. [Số đo Chrome](E:/RoadGuardTestsTemp/sup-ux-20261205/final-certified/results.json) · [13 màn desktop](E:/RoadGuardTestsTemp/sup-ux-20261205/final-certified/contact-1440.png) · [13 màn mobile](E:/RoadGuardTestsTemp/sup-ux-20261205/final-certified/contact-390.png)
+
+| Mục | Trước | Bản bàn giao và bằng chứng nghiệm thu | Kết quả |
+| --- | --- | --- | --- |
+| P0-01 · Phạm vi và điểm đến | Vòng đời rộng 413 px ở viewport 390 px. Điều hướng giữa dự án có thể mang theo ID cũ. | Cả 34 lượt vừa viewport. Đổi dự án giữ module và về đúng danh sách. Mở từ lịch đi thẳng đến hồ sơ và Back khôi phục tuần. [Lịch và điều hướng](tests/agenda-inbox.spec.ts) | Đạt |
+| P0-02 · Khảo sát và nhân sự | Hai URL danh sách báo thiếu hồ sơ. | Hai route mở trực tiếp, có người phụ trách, trạng thái và hành động theo quyền. Ca khảo sát mở đến clip mới, ca nhân sự đọc đúng danh bạ và thành viên. [Khảo sát](tests/local-flight.spec.ts) · [Nhân sự](tests/case-personnel.spec.ts) | Đạt |
+| P0-03 · Video và phát hiện | Ảnh minh chứng có thể mất khi chuyển phát hiện hoặc khi video lỗi. | Chuyển trước/sau qua biên trang giữ điểm cuộn và video. Đối chiếu ảnh, SVG, mốc hình, GPS và HTTP Range trên clip mới chạy AI thật. Ca thiếu SRT vẫn mở ảnh AI. [Kiểm video](tests/ux-audit.spec.ts) · [Biên nhận AI và GPS](E:/RoadGuardTestsTemp/sup-t18-before-and-after/04fc0970-207f-47b9-9c2b-4e47bc57d64b/flight) | Đạt |
+| P1-01 · Điều hướng | Khối điều hướng chiếm phần lớn màn đầu nhỏ. | Sidebar bốn nhóm thu gọn được, menu mobile vừa khung, chuông và bộ chọn dự án ở header. [Ca shell](tests/supervisor.spec.ts) | Đạt |
+| P1-02 · Lịch và Cần duyệt | Ngày trống đẩy hàng đợi ra khỏi màn đầu mobile. | Màn đầu thật có lịch và điểm vào Cần duyệt, giờ Việt Nam, đích xử lý riêng. Đối chiếu lịch tuần/tháng và từ chối ngoài kỳ. [Lịch desktop](E:/RoadGuardTestsTemp/sup-ux-20261205/final-certified/01-calendar-1440.png) · [Lịch mobile](E:/RoadGuardTestsTemp/sup-ux-20261205/final-certified/01-calendar-390.png) | Đạt |
+| P1-03 · Thứ tự, ảnh và màu | Nhiều trạng thái và ID hiện dưới dạng kỹ thuật. Địa bàn dài làm cột thông tin công trình còn 0 px trên mobile. | Thẻ đặt tiêu đề/trạng thái lên trước, ID bốn ký tự, màu cam ấm. Case có ảnh theo nguồn, sửa chữa Docker có ảnh đo và ảnh trước/sau, bản đồ có 13 viền đoạn WGS84. Hồ sơ dự án có hai cột 160 px ở 390 px khi dùng địa bàn dài. [Case mobile](E:/RoadGuardTestsTemp/sup-ux-20261205/final-certified/extra-case-detail-390.png) · [Hồ sơ trước](E:/RoadGuardTestsTemp/sup-t15-manager-live/project-before-390.png) · [Hồ sơ sau](E:/RoadGuardTestsTemp/sup-t15-manager-live/project-after-390.png) · [Bản đồ](E:/RoadGuardTestsTemp/sup-t12-t13-design-qa/results.json) | Đạt |
+| P2-01 · Phản hồi theo trạng thái | Danh sách rỗng và lỗi thiếu dữ liệu có mô tả chung. | Kiểm tải/rỗng/lỗi, gọi lại GET, bộ lọc, mất phiên và thiếu quyền. Bản xem thiếu cấu hình âm thanh hiện lý do và vẫn mở ảnh AI. Chrome kiểm thông báo có dữ liệu bằng phản hồi kiểm soát, BE ghim đạt 2 ca WebSession trên SQL và GET demo trả danh sách rỗng. [Trạng thái AI](tests/analysis-states.spec.ts) · [Thông báo](tests/agenda-inbox.spec.ts) · [Kiểm contract thông báo](E:/RoadGuardTestsTemp/sup-t07/be-notification/notifications.trx) | Đạt phần giao diện |
+| P2-02 · Chuyển động | Khi dữ liệu đổi, khu vực đọc có thể dịch. | GSAP dọn scope theo component, hỗ trợ giảm chuyển động. Năm thao tác đo được 60 FPS, p95 16,8–17,0 ms trên Chrome local. [Kết quả đo](E:/RoadGuardTestsTemp/sup-ux-20261205/motion.json) | Đạt |
+| P2-03 · Bàn phím và vùng chạm | Tab và trả focus chưa có đủ ca kiểm. | Vùng chạm 44 px ở menu mobile và nút chuyển lỗi, Escape đóng ảnh, focus trả về nút mở. Độ tương phản chữ chính trên trắng 15,17:1, chữ phụ trên nền ngà 6,02:1, chữ trắng trên nút cam đậm 5,18:1. Cam sáng dành cho nhấn hình dạng và vị trí đang chọn. [Ca bàn phím và ảnh](tests/ux-audit.spec.ts) | Đạt các kiểm tra nêu trên |
+
+### Điểm trước và sau
+
+Điểm định tính theo rubric Product Design và chứng cứ Chrome. Khả năng quét nhanh được đánh giá theo thứ tự thông tin trong màn đầu.
+
+| Tiêu chí | Bản trước cải tiến | Bản bàn giao | Căn cứ cuối |
+| --- | ---: | ---: | --- |
+| Phân cấp thị giác và độ hoàn thiện | 7,5 | 9,1 | Tiêu đề, trạng thái và hành động đứng đúng thứ tự, ảnh và màu hỗ trợ đọc hồ sơ. |
+| Dễ hiểu và dễ thao tác | 7,0 | 9,1 | Lịch mở đúng đích, giữ phạm vi dự án, điều hướng video liền mạch. |
+| Bố cục desktop và mobile | 7,8 | 9,3 | 34 lượt vừa viewport, nút chạm đủ rộng, cùng dữ liệu ở hai kích thước. |
+| Trạng thái và tương tác nhỏ | 7,2 | 9,0 | Có phản hồi tải/rỗng/lỗi, thử lại, Escape, focus và giảm chuyển động. |
+| Độ phủ chức năng | 7,0 | 9,0 | Normal hoàn tất trên Docker và Ubuntu. Fast Track đã qua BE SQL và ca giao diện kiểm soát. Một số ca WebSession dữ liệu thật còn thiếu. |
+
+**GATE trình duyệt đạt.** Playwright hồi quy Docker đạt **71 ca**, gồm 0 thất bại, 0 flaky và 1 ca ghi opt-in đã chạy đạt trong lượt riêng của T15. Luồng Docker trên dự án mới đạt **3/3 headless** và **3/3 Chrome mở cửa sổ**. Demo Ubuntu đi từ PDF qua AI/GPS đến hạng mục Normal `Confirmed`. [Hồi quy Docker](E:/RoadGuardTestsTemp/sup-t18-final/docker-layout-final.json) · [Chrome trình diễn](E:/RoadGuardTestsTemp/sup-t18-final-headed/ebabd459-75d1-4b79-a19b-201dae7aa14c) · [Ubuntu](E:/RoadGuardTestsTemp/sup-ubuntu-demo-20261205)
+
+Mốc chức năng **10/10** còn chờ Fast Track với hồ sơ đủ điều kiện, vòng đời nâng cao với nguồn thẩm quyền và nghĩa vụ đã xác minh, thông báo có dữ liệu trên phiên kết nối và retry một job AI gặp lỗi thực tế. SHA release Ubuntu vẫn cần biên nhận để đối chiếu chính xác với Docker. [Điều kiện và bằng chứng từng task](TASKS.md#kết-quả-nghiệm-thu-ngày-05122026)

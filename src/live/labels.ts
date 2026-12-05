@@ -2,6 +2,11 @@ const statuses: Record<string, string> = {
   UNKNOWN: 'Chưa xác định', UNAVAILABLE: 'Chưa có dữ liệu', NOT_APPLICABLE: 'Không áp dụng',
   AVAILABLE: 'Có dữ liệu', BLOCKED: 'Chưa đủ điều kiện', NOT_STARTED: 'Chưa bắt đầu',
   CONSTRUCTIONCOMPLETION: 'Hoàn thành thi công', OPERATIONALCLOSURE: 'Đóng vận hành',
+  DECLARECONSTRUCTION: 'Trình hồ sơ hoàn thành thi công', CONFIRMCONSTRUCTION: 'Xác nhận hoàn thành thi công',
+  CLOSEDEFECT: 'Đã đóng khiếm khuyết', OPERATIONALCLOSE: 'Đã ghi nhận đóng vận hành',
+  ISSUETRANSFER: 'Đề nghị chuyển nghĩa vụ', ACCEPTTRANSFER: 'Đã tiếp nhận nghĩa vụ',
+  RENEWEDHANDLINGSCOPE: 'Phạm vi xử lý bổ sung', BASIS_INVALIDATED: 'Cần đối chiếu lại căn cứ',
+  PLANNED: 'Dự kiến', SUSPENDED: 'Đang tạm dừng',
   VERIFY: 'Đã xác minh', REVOKED: 'Đã thu hồi', COMMITTED: 'Đã ghi nhận',
   ACTIVE: 'Đang hoạt động', INACTIVE: 'Ngừng hoạt động', RETIRED: 'Ngừng sử dụng', MAINTENANCE: 'Đang bảo trì',
   ENABLED: 'Đang hoạt động', DISABLED: 'Đã vô hiệu hóa', LOCKED: 'Đã khóa', INVITED: 'Đã gửi lời mời',
@@ -52,6 +57,8 @@ const reasons: Record<string,string> = {
   PER_RUN_VALUES_IN_DRILLDOWN:'Giá trị theo lượt nằm trong phần đối chiếu',
   MISSING_TELEMETRY:'Thiếu dữ liệu GPS',
   FRAME_LIMIT_EXCEEDED:'Lượt phân tích vượt giới hạn khung hình',
+  PREVIEW_ENCODE_FAILED:'Chưa chuyển đổi được video để xem.',
+  PREVIEW_AUDIO_POLICY_UNSET:'Bản xem của video có âm thanh chưa được hỗ trợ.',
 };
 export const reasonLabel = (code: string) => reasons[code.toUpperCase()] ?? 'Chưa có diễn giải cho mã này';
 

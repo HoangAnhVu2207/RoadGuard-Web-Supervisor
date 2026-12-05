@@ -1,5 +1,6 @@
-import {request,ApiError} from './http';
-export type User = {id:string; role:string; displayName:string};
+import {request,ApiError,writeJson} from './http';
+export type User = {id:string; role:string; displayName:string; mustChangePassword:boolean};
+type WebSession = {user:Omit<User,'mustChangePassword'>; mustChangePassword?:boolean};
 const root='/auth/web/';
 async function csrf(){
   const {requestToken}=await request<{requestToken:string}>(root+'csrf');
@@ -11,7 +12,7 @@ async function command(action:string, body?:unknown){
 }
 export async function logout(){await command('logout');}
 export async function session(renew=true):Promise<User>{
-  let result:{user:User};
+  let result:WebSession;
   try{result=await request(root+'session');}
   catch(error){
     if(!renew || !(error instanceof ApiError) || error.status!==401)throw error;
@@ -20,7 +21,11 @@ export async function session(renew=true):Promise<User>{
   if(result.user?.role?.toUpperCase()!=='SUPERVISOR'){
     await logout(); throw Error('Web này dành cho tài khoản Supervisor.');
   }
-  return result.user;
+  return {...result.user,mustChangePassword: result.mustChangePassword === true};
+}
+
+export async function changeOwnPassword(currentPassword:string, newPassword:string) {
+  await writeJson('/auth/change-password', 'POST', JSON.stringify({currentPassword, newPassword}), crypto.randomUUID());
 }
 export async function login(email:string,password:string){
   const headers = {

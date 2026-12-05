@@ -13,16 +13,15 @@ Trước mỗi thay đổi, đọc [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [
 
 ```text
 src/
-  app/                   router, shell, auth boundary
-  components/ui/         điều khiển dùng chung
-  components/map/        MapLibre và tương tác tuyến
-  components/media/      video, canvas, ảnh riêng tư
-  features/              schedule, surveys, ai-review, cases, routes-segments,
-                         coverage, repairs, project-info, lifecycle, reports,
-                         personnel, drones
-  lib/http/              WebSession, CSRF, ProblemDetails, tải tệp
-  styles/                tokens, typography, mixins, global
-  tests/                 fixture dùng chung, contract, Playwright
+  live/                  router, WebSession, proxy client, màn nghiệp vụ và API của từng màn
+  components/            shell, điều khiển và hộp thoại dùng chung
+  geometry/              bản đồ và tương tác tuyến ở giao diện mẫu
+  media/                 trình xem video, mốc khung và khung khoanh
+  calendar/              lịch của giao diện mẫu
+  reviews/               hồ sơ của giao diện mẫu
+  shell.scss             kiểu dùng chung cho shell
+tests/                   test Playwright theo profile và nghiệp vụ
+tools/                   preview, profile, runner và kiểm proxy
 ```
 
 - Component có `.tsx` và stylesheet `.scss` hoặc `.module.scss` liền kề. Đặt `.types.ts`, `.api.ts`, `.mock.ts` tại feature khi có dữ liệu hoặc hành vi tương ứng. Dùng shared cho phần có nhiều nơi sử dụng.

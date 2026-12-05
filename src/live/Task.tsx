@@ -37,7 +37,7 @@ export function SurveyIndex({project}: {project: string}) {
   </section>;
 }
 
-export default function Detail({project,kind,id}: {project:string;kind:string;id:string}) {
+export default function Detail({project,kind,id,occurrenceId}: {project:string;kind:string;id:string;occurrenceId?:string}) {
   const field = kind === 'field';
   const plan = kind === 'plan';
   const path = plan ? '/survey-plans/'+id : field ? projectRoot(project)+'/field-inspection-tasks/'+id : '/survey-tasks/'+id;
@@ -48,6 +48,7 @@ export default function Detail({project,kind,id}: {project:string;kind:string;id
   });
   const operators = useResource(!field && !plan ? project : '', signal => field || plan ? Promise.resolve([]) : surveys(project,signal));
   const data = detail.data;
+  const occurrence = plan && occurrenceId ? data?.occurrences?.find(row=>row.id===occurrenceId) : undefined;
   const operator = data?.operatorDisplayName || operators.data?.find(task => task.id === id)?.operatorDisplayName;
   const recordLabel = plan ? 'Mã kế hoạch' : 'Mã nhiệm vụ';
   return <section className="stack supTasks">
@@ -55,12 +56,17 @@ export default function Detail({project,kind,id}: {project:string;kind:string;id
       <h1>{plan ? 'Kế hoạch bay' : field ? 'Nhiệm vụ hiện trường' : data ? taskLabel(data) : 'Nhiệm vụ khảo sát'}</h1>
     </header>
     <ResourceState state={detail} loading="Đang tải hồ sơ…"/>
-    {data && <>
+    {data && plan && occurrenceId && !occurrence && <EmptyState title="Lượt bay không còn trong kế hoạch này.">
+      <a className="recordLink" href={workspaceHref(project,'plan/'+id)}>Mở kế hoạch bay</a>
+    </EmptyState>}
+    {data && (!plan || !occurrenceId || occurrence) && <>
       <article className="panel supTaskCard">
-        <header><h2>Thông tin {plan ? 'kế hoạch' : 'nhiệm vụ'}</h2><StatusPill>{statusLabel(data.status)}</StatusPill></header>
+        <header><h2>Thông tin {occurrence ? 'lượt bay' : plan ? 'kế hoạch' : 'nhiệm vụ'}</h2><StatusPill>{statusLabel(occurrence?.status??data.status)}</StatusPill></header>
         <dl className="supTaskFacts">
           <div><dt>{recordLabel}</dt><dd><ShortId value={id} label={recordLabel.toLowerCase()}/></dd></div>
-          <div><dt>{plan ? 'Giờ bay dự kiến' : 'Hạn hoàn thành'}</dt><dd>{dateTime(plan ? data.plannedAt : data.dueAt)}</dd></div>
+          <div><dt>{plan ? 'Giờ bay dự kiến' : 'Hạn hoàn thành'}</dt><dd>{dateTime(occurrence?.plannedStartAt ?? (plan ? data.plannedAt : data.dueAt))}</dd></div>
+          {occurrence && <div><dt>Mã lượt bay</dt><dd><ShortId value={occurrence.id} label="mã lượt bay"/></dd></div>}
+          {occurrence?.plannedEndAt && <div><dt>Giờ kết thúc dự kiến</dt><dd>{dateTime(occurrence.plannedEndAt)}</dd></div>}
           {!field && !plan && <div><dt>Người điều khiển</dt><dd>{operator ?? (operators.data === undefined && !operators.error ? 'Đang tải…' : data.operatorId
             ? <ShortId value={data.operatorId} label="mã nhân sự"/> : 'Chưa có thông tin')}</dd></div>}
           {field && data.taskCode && <div><dt>Mã hiện trường</dt><dd>{data.taskCode}</dd></div>}
@@ -70,7 +76,9 @@ export default function Detail({project,kind,id}: {project:string;kind:string;id
       {plan && data.occurrences?.length ? <section className="panel supTaskCard">
         <h2>Các lượt trong kế hoạch</h2>
         <ul className="supTaskOccurrences">{data.occurrences.map(row => <li key={row.id}>
-          <span>{dateTime(row.plannedStartAt)}</span><StatusPill>{statusLabel(row.status)}</StatusPill>
+          <a className="recordLink" aria-current={row.id===occurrenceId?'page':undefined}
+            href={workspaceHref(project,'plan/'+id+'/'+row.id)}>{dateTime(row.plannedStartAt)}</a>
+          <StatusPill>{statusLabel(row.status)}</StatusPill>
         </li>)}</ul>
       </section> : null}
       {!field && !plan && <Datasets project={project} task={id}/>}

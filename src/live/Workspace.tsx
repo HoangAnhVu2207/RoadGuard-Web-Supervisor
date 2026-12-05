@@ -6,6 +6,7 @@ import {EmptyState, LoadingState, ResourceState} from './ResourceState';
 import {navSection, readRoute, workspaceHref} from './navigation';
 import {SupervisorNav, SupervisorNavDrawer} from './SupervisorNav';
 import Agenda from './Agenda';
+import {usePreviewConfig} from './preview';
 import './Workspace.scss';
 
 const Detail = lazy(() => import('./Task'));
@@ -39,6 +40,7 @@ function recordBack(project: string, kind: string, fromSurveyList: boolean, id?:
 }
 
 export default function Workspace({displayName,signOut,error}: {displayName:string; signOut:()=>void; error:string}) {
+  const {environment,capabilities} = usePreviewConfig();
   const [path, setPath] = useState(readPath);
   const [compact, setCompact] = useState(() => localStorage.getItem('rg-sup-rail') === 'compact');
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -73,25 +75,25 @@ export default function Workspace({displayName,signOut,error}: {displayName:stri
     };
   }, []);
   useEffect(() => {
-    if (location.origin === 'http://127.0.0.1:4177') {
+    if (environment === 'docker') {
       window.name = 'roadguardDockerSup';
       if (path) localStorage.setItem('rg-last-view', path);
     }
     const content = main.current;
     if (!navigating.current || !content) return;
     function focusTitle() {
-      const heading = content!.querySelector<HTMLElement>('h1');
+      const heading = [...content!.querySelectorAll<HTMLElement>('h1')].find(node=>node.getClientRects().length);
       if (!heading) return false;
       heading.tabIndex = -1;
       heading.focus({preventScroll:true});
-      return true;
+      return document.activeElement===heading;
     }
     navigating.current = false;
     if (focusTitle()) return;
     const observer = new MutationObserver(() => {if (focusTitle()) observer.disconnect();});
-    observer.observe(content, {childList:true, subtree:true});
+    observer.observe(content, {childList:true, subtree:true, attributes:true, attributeFilter:['style','hidden']});
     return () => observer.disconnect();
-  }, [path]);
+  }, [path,environment]);
 
   function toggleRail(value: boolean) {
     localStorage.setItem('rg-sup-rail', value ? 'compact' : 'expanded');
@@ -136,10 +138,10 @@ export default function Workspace({displayName,signOut,error}: {displayName:stri
         {available && !project && !creating && kind!=='notifications' &&
           <EmptyState title={available.length ? 'Dự án này ngoài phạm vi của bạn.' : 'Chưa có dự án trong phạm vi của bạn.'}>
             {available.length ? 'Chọn một dự án trong danh sách ở đầu trang.'
-              : location.port==='4177' ? <a href="#/projects/new">Tạo dự án</a> : undefined}
+              : capabilities.createProject ? <a href="#/projects/new">Tạo dự án</a> : undefined}
           </EmptyState>}
         <Suspense fallback={<LoadingState label="Đang mở hồ sơ…"/>}>
-          {creating ? location.port==='4177'
+          {creating ? capabilities.createProject
             ? <ProjectForm created={id=>{setRevision(value=>value+1);location.hash=workspaceHref(id,'project');}}/>
             : <EmptyState title="Chức năng tạo dự án chưa khả dụng."/>
           : kind === 'notifications' ? <Inbox project={projectKey} id={id}/>
@@ -150,16 +152,16 @@ export default function Workspace({displayName,signOut,error}: {displayName:stri
           : kind === 'coverage' ? <RoadCoverage key={projectKey} project={projectKey}/>
           : kind === 'cases' ? <Cases key={projectKey} project={projectKey} caseId={id}/>
           : kind === 'duties' ? <Duties key={projectKey} project={projectKey}/>
-          : kind === 'lifecycle' ? <Lifecycle project={projectKey}/>
-          : kind === 'reports' ? <Reports key={projectKey} project={projectKey}/>
+          : kind === 'lifecycle' ? <Lifecycle key={projectKey} project={projectKey}/>
+          : kind === 'reports' ? <Reports key={projectKey} project={projectKey} retentionFile={id==='retention'?workId:undefined}/>
           : kind === 'drones' ? <Drones/>
           : kind === 'personnel' ? <Personnel key={projectKey} project={projectKey}/>
           : kind === 'surveys' ? <SurveyIndex key={projectKey} project={projectKey}/>
           : kind === 'dataset' && id ? <Analysis project={projectKey} dataset={id} workId={workId}/>
-          : ['plan','field','survey'].includes(kind) && id ? <Detail key={kind+id} kind={kind} id={id} project={projectKey}/>
+          : ['plan','field','survey'].includes(kind) && id ? <Detail key={kind+id} kind={kind} id={id} project={projectKey} occurrenceId={kind==='plan'?workId:undefined}/>
           : <EmptyState title="Không tìm thấy hồ sơ.">Chọn một chức năng từ thanh điều hướng.</EmptyState>)}
         </Suspense>
-        {localTools && <Suspense><TestSteps project={project?.projectId}/></Suspense>}
+        {localTools && environment==='docker' && <Suspense><TestSteps project={project?.projectId}/></Suspense>}
       </main>
     </div>
   </div>;

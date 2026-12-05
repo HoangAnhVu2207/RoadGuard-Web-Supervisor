@@ -6,12 +6,20 @@ import {EmptyState,ResourceState} from './ResourceState';
 import {ShortId,StatusPill} from './RecordMeta';
 import {roleLabel} from './labels';
 import {useCardEntrance} from './motion';
+import {usePreviewConfig} from './preview';
+import {workspaceHref} from './navigation';
+import {repairItems,repairItemHref} from './repairs.api';
+import {clockPage,type Clock} from './clock.api';
+import {ClockActions} from './ClockActions';
 import './Inbox.scss';
 import './Records.scss';
 
-type Notification = {id:string;message:string;read:boolean;occurredAt:string;version:string;metadata?:{eventCode?:string;senderKind?:string}};
+export type NotificationMetadata = {
+  eventCode:string|null; senderKind:string|null; projectId:string|null; taskId:string|null;
+  taskProjectId:string|null; taskCode:string|null; datasetId:string|null; assessmentId:string|null;
+};
+type Notification = {id:string;message:string;read:boolean;occurredAt:string;version:string;metadata?:NotificationMetadata|null};
 type Scope = {classification:string;title?:string;sourceKind:string;sourceId:string;projectId?:string;taskProjectId?:string;taskId?:string;datasetId?:string;eventCode?:string};
-type Clock = {id:string;kind:string;targetId:string;currentDueAt:string;originalDueAt:string;completedAt?:string;acknowledgedAt?:string;overdue:boolean;appointedRole?:string;extensions:{id:string;at:string;newDueAt:string;reason:string}[]};
 const clockLabels: Record<string,string> = {
   FastTrackExecution:'Thực hiện xử lý khẩn', DeviceHandover:'Bàn giao thiết bị', FinishedDataSync:'Đồng bộ minh chứng',
   ProjectManagerReview:'Quản lý dự án xem xét', SupervisorInitialApproval:'Giám sát viên duyệt phương án',
@@ -19,7 +27,7 @@ const clockLabels: Record<string,string> = {
   SupervisorEscalation:'Giám sát viên tiếp nhận quá hạn', DangerAcknowledgment:'Tiếp nhận cảnh báo an toàn',
   FirstSafetyCheck:'Kiểm tra an toàn lần đầu',
 };
-const guid = (value?:string) => Boolean(value && /^[a-f0-9-]{36}$/i.test(value));
+const guid = (value?:string|null): value is string => Boolean(value && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value));
 
 export function Inbox({project,id}: {project:string;id?:string}) {
   if (id) return <NotificationDetails key={id} id={id}/>;
@@ -56,6 +64,7 @@ function NotificationList({project}: {project:string}) {
 }
 
 function NotificationDetails({id}: {id:string}) {
+  const {capabilities} = usePreviewConfig();
   const path = '/notifications/'+id;
   const [revision,setRevision] = useState(0);
   const [status,setStatus] = useState('');
@@ -66,7 +75,19 @@ function NotificationDetails({id}: {id:string}) {
   const source = scope.data;
   const data = detail.data;
   const sourceProject = source?.taskProjectId || source?.projectId;
-  const href = source && guid(sourceProject) && guid(source.datasetId) ? '#/'+sourceProject+'/dataset/'+source.datasetId : undefined;
+  const isRepair = source?.sourceKind==='RepairWork' && guid(source.sourceId) && guid(sourceProject);
+  const repair = useResource(isRepair ? sourceProject+'/'+source.sourceId : '',async signal=>{
+    if (!isRepair) return undefined;
+    return (await repairItems(sourceProject,signal)).find(({item})=>item.id===source.sourceId);
+  });
+  const destination = (()=>{
+    if (!source || !guid(sourceProject)) return;
+    if (guid(source.datasetId)) return {href:workspaceHref(sourceProject,'dataset/'+source.datasetId),label:'Xem video & phân tích AI',icon:Video};
+    const task = source.taskId ?? source.sourceId;
+    if (guid(task) && source.sourceKind==='SurveyTask') return {href:workspaceHref(sourceProject,'survey/'+task),label:'Mở nhiệm vụ khảo sát'};
+    if (guid(task) && ['FieldTask','FieldInspectionTask'].includes(source.sourceKind)) return {href:workspaceHref(sourceProject,'field/'+task),label:'Mở nhiệm vụ hiện trường'};
+    if (repair.data) return {href:repairItemHref(sourceProject,repair.data.pack,repair.data.item.id),label:'Mở hạng mục sửa chữa'};
+  })();
 
   async function markRead() {
     if (!data || saving) return;
@@ -96,32 +117,39 @@ function NotificationDetails({id}: {id:string}) {
         <span>{dateTime(data.occurredAt)}</span><ShortId value={data.id} label="mã thông báo"/>
       </div>
       <p>{data.message}</p>
+      {data.metadata?.taskCode && data.metadata.taskCode.length<=48 && <p className="recordFacts">Mã nhiệm vụ {data.metadata.taskCode}</p>}
       <div className="recordActions">
-        {href && <a className="recordLink" href={href}><Video size={16} aria-hidden="true"/> Xem video &amp; phân tích AI <ArrowUpRight size={16} aria-hidden="true"/></a>}
-        {!data.read && location.port==='4177' && <button className="secondary" disabled={saving} onClick={()=>void markRead()}>{saving?'Đang lưu…':'Đánh dấu đã đọc'}</button>}
+        {destination && <a className="recordLink" href={destination.href}>{destination.icon && <destination.icon size={16} aria-hidden="true"/>}
+          {destination.label} <ArrowUpRight size={16} aria-hidden="true"/></a>}
+        {!data.read && capabilities.markNotificationRead && <button className="secondary" disabled={saving} onClick={()=>void markRead()}>{saving?'Đang lưu…':'Đánh dấu đã đọc'}</button>}
       </div>
       {status && <p role="alert">{status}</p>}
     </article>}
+    {isRepair && <ResourceState state={repair} loading="Đang mở hạng mục sửa chữa…"/>}
     {!detail.error && <ResourceState state={scope} loading="Đang tìm hồ sơ liên quan…"/>}
   </section>;
 }
 
-async function clockPage(project:string,signal:AbortSignal,cursor?:object) {
-  const query = new URLSearchParams({limit:'25'});
-  if (cursor) query.set('cursor',JSON.stringify(cursor));
-  return request<{items:Clock[];continuation?:object}>('/projects/'+project+'/clocks?'+query,{signal});
-}
-
 export function Duties({project}: {project:string}) {
   const [cursor,setCursor] = useState<object>();
+  const [verified,setVerified] = useState<Record<string,Clock>>({});
+  const [notice,setNotice] = useState('');
   const state = useResource(project+JSON.stringify(cursor),signal=>clockPage(project,signal,cursor));
+  const clocks = state.data?.items.map(clock=>verified[clock.id] ?? clock);
   const scope = useRef<HTMLElement>(null);
   useCardEntrance(scope,state.data);
+  function goToPage(next?:object) {
+    setVerified({});
+    setNotice('');
+    setCursor(next);
+  }
   return <section className="stack supInbox" ref={scope}>
     <header className="supFeatureTitle"><h1>Nghĩa vụ và thời hạn</h1></header>
+    {notice && <p role="status">{notice}</p>}
     <ResourceState state={state} loading="Đang tải nghĩa vụ…"/>
     {state.data?.items.length===0 && <EmptyState title="Chưa có thời hạn trong phạm vi của bạn."/>}
-    {state.data?.items.map(clock=><article className="recordCard stack clockCard" key={clock.id} data-card-enter>
+    {state.statusCode===409 && cursor && <button type="button" className="secondary" onClick={()=>goToPage()}>Tải lại từ trang đầu</button>}
+    {clocks?.map(clock=><article className="recordCard stack clockCard" key={clock.id} data-card-enter>
       <header>
         <h2>{clockLabels[clock.kind] || 'Nghĩa vụ dự án'}</h2>
         <StatusPill tone={clock.completedAt?'ok':clock.overdue?'issue':'neutral'}>
@@ -138,11 +166,16 @@ export function Duties({project}: {project:string}) {
         <p>Hạn ban đầu {dateTime(clock.originalDueAt)}</p>
         {clock.acknowledgedAt && <p>Tiếp nhận {dateTime(clock.acknowledgedAt)}</p>}
         {clock.extensions.map(extension=><p key={extension.id}>{dateTime(extension.at)} · Gia hạn đến {dateTime(extension.newDueAt)} · {extension.reason}</p>)}
+        {clock.appointments?.map(appointment=><p key={appointment.id}>{dateTime(appointment.effectiveAt)} · {appointment.reason}</p>)}
       </details>
+      <ClockActions key={clock.version} clock={clock} saved={(updated,message)=>{
+        setVerified(previous=>({...previous,[updated.id]:updated}));
+        setNotice(message);
+      }} reload={()=>{goToPage();state.retry();}}/>
     </article>)}
     <div className="recordActions">
-      {cursor && <button className="secondary" onClick={()=>setCursor(undefined)}>Về trang đầu</button>}
-      {state.data?.continuation && <button className="secondary" onClick={()=>setCursor(state.data?.continuation)}>Trang sau</button>}
+      {cursor && <button className="secondary" onClick={()=>goToPage()}>Về trang đầu</button>}
+      {state.data?.continuation && <button className="secondary" onClick={()=>goToPage(state.data?.continuation)}>Trang sau</button>}
     </div>
   </section>;
 }
