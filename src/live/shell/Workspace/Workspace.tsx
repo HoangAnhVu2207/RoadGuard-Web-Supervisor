@@ -14,6 +14,7 @@ import {SupervisorNav, SupervisorNavDrawer} from '../SupervisorNav/SupervisorNav
 import {ProjectPicker} from '../../shared/ProjectPicker/ProjectPicker';
 import {NotificationBell} from '../../shared/NotificationBell/NotificationBell';
 import {AppUserGuideButton} from '../../shared/AppUserGuide/AppUserGuide';
+import {QuickJump} from '../QuickJump/QuickJump';
 import Agenda from '../../Agenda/Agenda';
 import {usePreviewConfig} from '../../core/preview';
 import './Workspace.scss';
@@ -161,6 +162,7 @@ export default function Workspace({displayName,signOut,error}: {displayName:stri
               const targetSection = section === 'dashboard' || section === 'profile' ? 'project' : section;
               location.hash = workspaceHref(nextId, targetSection);
             }}/> : null}
+          <QuickJump project={projectKey}/>
         </div>
         <div className="supAccount">
           <AppUserGuideButton project={projectKey}/>

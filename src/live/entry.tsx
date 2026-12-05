@@ -2,6 +2,7 @@ import {useState,useEffect,type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import {session,login,logout,changeOwnPassword,type User} from './core/session';
 import {ApiError,errorText} from './core/http';
+import '@/styles/shadcn.css';
 import '@/components/arc/foundation.css';
 import '../shell.scss';
 import {initTheme} from './core/theme';
