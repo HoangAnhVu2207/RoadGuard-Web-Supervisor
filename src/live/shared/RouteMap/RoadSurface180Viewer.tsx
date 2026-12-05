@@ -43,9 +43,8 @@ export function RoadSurface180Viewer({
   const current = frames[safeIndex];
   const box = current && showBox && validBox(current.boundingBox) ? current.boundingBox : undefined;
 
-  // Chuyển góc lia 180° [-90, +90] sang dịch chuyển ngang + góc nghiêng mặt đường
+  // Góc nhìn từ trên xuống (nadir 90°): lia phẳng ngang mặt đường trong cung 180° [-90, +90]
   const panPercent = useMemo(() => -(angleOffset / 90) * 18, [angleOffset]);
-  const yawDeg = useMemo(() => (angleOffset / 90) * 14, [angleOffset]);
 
   if (loading) {
     return <div className="surface180Panel isLoading" role="status" aria-live="polite">
@@ -86,7 +85,7 @@ export function RoadSurface180Viewer({
     }}>
     <header className="surface180Head">
       <div className="surface180HeadLeft">
-        <span className="surface180Badge"><Compass size={14} aria-hidden="true"/>Bề mặt đường 180° · Ảnh AI cắt</span>
+        <span className="surface180Badge"><Compass size={14} aria-hidden="true"/>Mặt đường trên xuống 90° · Quét 180°</span>
         <strong className="surface180Counter">Ảnh {safeIndex + 1} / {frames.length}</strong>
         <span className="surface180Defect">{defectName(current.typeCode)}</span>
         {current.confidence > 0 && <span className="surface180Conf">{Math.round(current.confidence * 100)}%</span>}
@@ -119,14 +118,14 @@ export function RoadSurface180Viewer({
           <ImageOff size={20} aria-hidden="true"/>
           <span>Không tải được tệp ảnh bề mặt (<code>{current.frameFileId.slice(0, 8)}</code>).</span>
         </div> : <div className="surface180Canvas" style={{
-          transform: `perspective(950px) rotateY(${yawDeg}deg) translateX(${panPercent}%) scale(${zoom})`,
+          transform: `translateX(${panPercent}%) scale(${zoom})`,
         }}>
           <img
             src={imageUrl}
             alt={`Ảnh bề mặt đường AI cắt · ${defectName(current.typeCode)} tại ${formatClock(current.timestampMs)}`}
             onError={() => setImgFailed(prev => ({...prev, [current.frameFileId]: true}))}
           />
-          {box && <div className="surface180Bbox" style={{
+          {box && <div className={'surface180Bbox' + (box.x + box.width > 0.72 ? ' isRightEdge' : '') + (box.y < 0.12 ? ' isTopEdge' : '')} style={{
             left: `${box.x * 100}%`,
             top: `${box.y * 100}%`,
             width: `${box.width * 100}%`,

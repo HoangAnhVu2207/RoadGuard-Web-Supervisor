@@ -6,8 +6,11 @@ import {ShortId, StatusPill} from '../shared/RecordMeta/RecordMeta';
 import {roleLabel, statusLabel} from '../core/labels';
 import {projects} from '../core/schedule';
 import {useCheckedCommand} from '../core/useCheckedCommand';
-import {accountPath, accountStatus, saveProfile, staffAccount, staffEntry, staffProfile, staffRoles,
-  type Account, type Invitation, type Person, type Profile} from './personnel.api';
+import {
+  accountPath, accountStatus, saveProfile, saveUserOrganization, saveUserPhoneNumber,
+  staffAccount, staffEntry, staffOrganization, staffProfile, staffRoles,
+  type Account, type Invitation, type Person, type Profile,
+} from './personnel.api';
 
 const read = (fields:FormData,key:string) => String(fields.get(key) ?? '').trim();
 const mayEdit = (status:{busy?:boolean; unresolved?:boolean; stale?:boolean}) => !status.busy && !status.unresolved && !status.stale;
@@ -113,22 +116,54 @@ export function InviteStaff() {
   </form>;
 }
 
-type AccountCommand = {action:'update' | 'reset'; body:string; version?:string; role?:string; status?:string};
+type AccountChoice = 'update' | 'reset' | 'organization' | 'phone';
+type AccountCommand = {
+  action: AccountChoice;
+  body: string;
+  version?: string;
+  role?: string;
+  status?: string;
+  organization?: string;
+  phoneNumber?: string;
+  reason?: string;
+};
+
 export function AccountActions({person,onSaved}: {person:Person; onSaved:(person:Person)=>void}) {
-  const [choice,setChoice] = useState<'update' | 'reset'>();
+  const [choice,setChoice] = useState<AccountChoice>();
   const [revision,setRevision] = useState(0);
   const [notice,setNotice] = useState('');
   const data = useResource(person.userId+'/'+revision, async signal=>{
-    const [account, entry, currentUser] = await Promise.all([staffAccount(person.userId,signal),staffEntry(person.userId),staffProfile(signal)]);
-    return {account,entry,isSelf:currentUser.userId === person.userId};
+    const [account, entry, currentUser, org] = await Promise.all([
+      staffAccount(person.userId,signal),
+      staffEntry(person.userId),
+      staffProfile(signal),
+      staffOrganization(person.userId,signal),
+    ]);
+    return {account,entry,org,isSelf:currentUser.userId === person.userId};
   });
   const command = useCheckedCommand(
-    (input:AccountCommand,key) => writeJson<Account | undefined>(accountPath(person.userId)+(input.action === 'reset' ? '/password-reset' : ''),
-      input.action === 'reset' ? 'POST' : 'PATCH',input.body,key,input.version),
+    async (input:AccountCommand,key): Promise<unknown> => {
+      if (input.action === 'organization') {
+        return saveUserOrganization(person.userId, input.organization ?? '', input.reason ?? '', key, input.version);
+      }
+      if (input.action === 'phone') {
+        return saveUserPhoneNumber(person.userId, input.phoneNumber ?? '', input.reason ?? '', key, input.version);
+      }
+      return writeJson<Account | undefined>(
+        accountPath(person.userId)+(input.action === 'reset' ? '/password-reset' : ''),
+        input.action === 'reset' ? 'POST' : 'PATCH',
+        input.body,
+        key,
+        input.version,
+      );
+    },
     async (receipt,input) => {
       const [account,entry] = await Promise.all([staffAccount(person.userId),staffEntry(person.userId)]);
-      if (input.action === 'update' && (receipt?.id !== account.id || account.role !== input.role || entry.status !== input.status)) {
-        throw Error('Chưa đọc lại được trạng thái vừa lưu.');
+      if (input.action === 'update') {
+        const accReceipt = receipt as Account | undefined;
+        if (accReceipt?.id !== account.id || account.role !== input.role || entry.status !== input.status) {
+          throw Error('Chưa đọc lại được trạng thái vừa lưu.');
+        }
       }
       return {entry, action:input.action};
     },
@@ -136,7 +171,13 @@ export function AccountActions({person,onSaved}: {person:Person; onSaved:(person
       setChoice(undefined);
       onSaved(entry);
       setRevision(value=>value+1);
-      setNotice(action === 'update' ? 'Đã đọc lại tài khoản sau khi lưu.' : 'Đã đặt lại mật khẩu và tìm thấy tài khoản trong danh bạ.');
+      const messages: Record<AccountChoice, string> = {
+        update: 'Đã đọc lại tài khoản sau khi lưu.',
+        reset: 'Đã đặt lại mật khẩu và tìm thấy tài khoản trong danh bạ.',
+        organization: 'Đã cập nhật đơn vị công tác của nhân sự.',
+        phone: 'Đã cập nhật số điện thoại của nhân sự.',
+      };
+      setNotice(messages[action]);
     },
   );
   function refresh() {
@@ -154,6 +195,13 @@ export function AccountActions({person,onSaved}: {person:Person; onSaved:(person
       const role = read(fields,'role');
       const status = read(fields,'status');
       void command.execute({action:choice, body:JSON.stringify({role,status,reason}), version:data.data.account.version, role,status});
+    } else if (choice === 'organization') {
+      const organization = read(fields,'organization');
+      void command.execute({action:choice, body:'', organization, reason, version:data.data.org?.version ?? data.data.account.version});
+    } else if (choice === 'phone') {
+      const phoneNumber = read(fields,'phoneNumber');
+      if (!phoneNumber) return;
+      void command.execute({action:choice, body:'', phoneNumber, reason, version:data.data.account.version});
     } else {
       void command.execute({action:choice, body:JSON.stringify({temporaryPassword:String(fields.get('temporaryPassword') ?? ''),reason})});
     }
@@ -161,24 +209,38 @@ export function AccountActions({person,onSaved}: {person:Person; onSaved:(person
   return <section className="personnelAccount stack">
     <h3>Quản trị tài khoản</h3>
     <ResourceState state={data} loading="Đang đọc phiên bản tài khoản…"/>
+    {data.data?.org?.organization && <p className="recordFacts">Đơn vị hiện hành: <strong>{data.data.org.organization}</strong></p>}
     {notice && <p className="personnelNotice" role="status">{notice}</p>}
     {data.data?.isSelf && <p>Mở Hồ sơ của tôi để cập nhật thông tin cá nhân.</p>}
     {data.data && !data.data.isSelf && !choice && <div className="recordActions">
-      <button type="button" className="secondary" onClick={()=>{setNotice('');setChoice('update');}}>Cập nhật tài khoản</button>
+      <button type="button" className="secondary" onClick={()=>{setNotice('');setChoice('update');}}>Cập nhật vai trò / trạng thái</button>
+      <button type="button" className="secondary" onClick={()=>{setNotice('');setChoice('organization');}}>Sửa đơn vị công tác</button>
+      <button type="button" className="secondary" onClick={()=>{setNotice('');setChoice('phone');}}>Sửa số điện thoại</button>
       {data.data.entry.status === 'ACTIVE' && <button type="button" className="secondary" onClick={()=>{setNotice('');setChoice('reset');}}>Đặt lại mật khẩu</button>}
     </div>}
-    {data.data && choice && <form key={data.data.account.version} className="personnelForm" onSubmit={submit}>
-      <p>{choice === 'update' ? 'Thay đổi tài khoản sẽ kết thúc các phiên đang đăng nhập.' : 'Người dùng phải đổi mật khẩu tạm thời trong lần đăng nhập tiếp theo.'}</p>
+    {data.data && choice && <form key={data.data.account.version + choice} className="personnelForm" onSubmit={submit}>
+      {choice === 'update' && <p>Thay đổi tài khoản sẽ kết thúc các phiên đang đăng nhập.</p>}
+      {choice === 'reset' && <p>Người dùng phải đổi mật khẩu tạm thời trong lần đăng nhập tiếp theo.</p>}
       <fieldset disabled={!mayEdit(command.status)}>
-        {choice === 'update' ? <>
+        {choice === 'update' && <>
           <label>Vai trò mới<select name="role" defaultValue={data.data.account.role}>{staffRoles.map(role=><option key={role} value={role}>{roleLabel(role)}</option>)}</select></label>
           <label>Trạng thái tài khoản<select name="status" defaultValue={data.data.entry.status}>
             <option value="ACTIVE">Đang hoạt động</option><option value="SUSPENDED">Tạm khóa</option>
           </select></label>
-        </> : <label>Mật khẩu tạm thời<input name="temporaryPassword" type="password" autoComplete="new-password" required/></label>}
+        </>}
+        {choice === 'organization' && (
+          <label>Đơn vị công tác<input name="organization" defaultValue={data.data.org?.organization ?? ''} maxLength={200} required placeholder="Ví dụ: Đội bảo trì khu vực 2…"/></label>
+        )}
+        {choice === 'phone' && (
+          <label>Số điện thoại mới<input name="phoneNumber" type="tel" defaultValue={data.data.entry.phoneNumber ?? ''} maxLength={32} required placeholder="Ví dụ: 0912345678"/></label>
+        )}
+        {choice === 'reset' && (
+          <label>Mật khẩu tạm thời<input name="temporaryPassword" type="password" autoComplete="new-password" required/></label>
+        )}
         <label>Lý do thay đổi<textarea name="reason" rows={3} required/></label>
       </fieldset>
-      <CommandButtons label={choice === 'update' ? 'Lưu tài khoản' : 'Xác nhận đặt lại mật khẩu'}
+      <CommandButtons
+        label={choice === 'update' ? 'Lưu tài khoản' : choice === 'organization' ? 'Lưu đơn vị' : choice === 'phone' ? 'Lưu số điện thoại' : 'Xác nhận đặt lại mật khẩu'}
         status={command.status} retry={()=>void command.execute()} refresh={refresh}>
         <button type="button" className="secondary" onClick={()=>{command.reset();setChoice(undefined);}}>Hủy</button>
       </CommandButtons>

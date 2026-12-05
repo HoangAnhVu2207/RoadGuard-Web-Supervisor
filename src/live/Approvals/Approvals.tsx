@@ -43,6 +43,12 @@ export default function Approvals({project, initialTab}: {project: string; initi
   const [repairReason, setRepairReason] = useState<Record<string, string>>({});
   const [repairBusyId, setRepairBusyId] = useState('');
 
+  // Batch approval state for Repair Plan tab
+  const [selectedPlanIds, setSelectedPlanIds] = useState<Record<string, boolean>>({});
+  const [batchReason, setBatchReason] = useState('');
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchResults, setBatchResults] = useState<{id: string; ok: boolean; message: string}[]>([]);
+
   // Lifecycle optimistic state
   const [updatedLifecycle, setUpdatedLifecycle] = useState<LifecycleView>();
 
@@ -135,6 +141,55 @@ export default function Approvals({project, initialTab}: {project: string; initi
     } finally {
       setRepairBusyId('');
     }
+  }
+
+  const selectedPlanRows = useMemo(
+    () => planQueue.filter(row => selectedPlanIds[row.item.id]),
+    [planQueue, selectedPlanIds],
+  );
+
+  function toggleSelectPlan(id: string) {
+    setSelectedPlanIds(prev => ({...prev, [id]: !prev[id]}));
+  }
+
+  function toggleSelectAllPlans() {
+    const allSelected = planQueue.length > 0 && selectedPlanRows.length === planQueue.length;
+    if (allSelected) {
+      setSelectedPlanIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const row of planQueue) next[row.item.id] = true;
+      setSelectedPlanIds(next);
+    }
+  }
+
+  async function batchApprovePlans() {
+    if (!capabilities.approveRepair || batchBusy || !selectedPlanRows.length) return;
+    const reason = batchReason.trim();
+    if (!reason) {
+      setNotice('Vui lòng nhập lý do chung trước khi phê duyệt hàng loạt.');
+      return;
+    }
+    setBatchBusy(true);
+    setNotice('');
+    const results: {id: string; ok: boolean; message: string}[] = [];
+    for (const row of selectedPlanRows) {
+      try {
+        const url = `${repairRoot(project)}/${row.pack}/items/${row.item.id}/approve`;
+        await writeJson(url, 'POST', JSON.stringify({reason}), crypto.randomUUID(), row.item.version);
+        results.push({id: row.item.id, ok: true, message: 'Đã phê duyệt phương án'});
+      } catch (e) {
+        results.push({id: row.item.id, ok: false, message: errorText(e)});
+      }
+    }
+    setBatchResults(results);
+    const okCount = results.filter(r => r.ok).length;
+    const failCount = results.length - okCount;
+    setNotice(`Phê duyệt hàng loạt hoàn tất: ${okCount} thành công${failCount > 0 ? `, ${failCount} thất bại` : ''}.`);
+    setSelectedPlanIds({});
+    if (failCount === 0) setBatchReason('');
+    setBatchBusy(false);
+    setRefresh(v => v + 1);
   }
 
   const tabs: {id: ApprovalTab; label: string; count: number; icon: typeof Route}[] = [
@@ -253,10 +308,62 @@ export default function Approvals({project, initialTab}: {project: string; initi
       {repairState.data && !planQueue.length && <EmptyState title="Không có phương án sửa chữa nào đang chờ duyệt.">
         Các hạng mục sửa chữa luồng Normal sau khi PM lập phương án và gửi duyệt (<code>AwaitingApproval</code>) sẽ hiện tại đây.
       </EmptyState>}
+      {planQueue.length > 0 && capabilities.approveRepair && <div className="approvalsBatchBar">
+        <label className="approvalsBatchCheck">
+          <input
+            type="checkbox"
+            checked={selectedPlanRows.length === planQueue.length && planQueue.length > 0}
+            onChange={toggleSelectAllPlans}
+            disabled={batchBusy}
+          />
+          <span>Chọn tất cả ({selectedPlanRows.length}/{planQueue.length})</span>
+        </label>
+        <input
+          value={batchReason}
+          onChange={e => setBatchReason(e.target.value)}
+          placeholder="Nhập lý do phê duyệt chung cho các hạng mục đã chọn…"
+          aria-label="Lý do phê duyệt hàng loạt"
+          disabled={batchBusy}
+        />
+        <button
+          type="button"
+          className="primary"
+          disabled={batchBusy || selectedPlanRows.length === 0 || !batchReason.trim()}
+          onClick={() => void batchApprovePlans()}
+        >
+          <CheckCircle2 size={15} aria-hidden="true"/>
+          {batchBusy ? 'Đang phê duyệt…' : `Duyệt hàng loạt (${selectedPlanRows.length})`}
+        </button>
+      </div>}
+      {batchResults.length > 0 && <div className="approvalsBatchReport" aria-live="polite">
+        <div className="approvalsBatchReportHead">
+          <strong>Kết quả phê duyệt hàng loạt ({batchResults.filter(r => r.ok).length}/{batchResults.length} thành công)</strong>
+          <button type="button" className="secondary" onClick={() => setBatchResults([])}>Ẩn bảng kết quả</button>
+        </div>
+        <ul className="approvalsBatchList">
+          {batchResults.map(res => (
+            <li key={res.id} className={res.ok ? 'isOk' : 'isFail'}>
+              <ShortId value={res.id} label="mã hạng mục" compact/>
+              <StatusPill tone={res.ok ? 'ok' : 'issue'}>{res.ok ? 'Thành công' : 'Thất bại'}</StatusPill>
+              <span>{res.message}</span>
+            </li>
+          ))}
+        </ul>
+      </div>}
       {planQueue.length > 0 && <div className="approvalsCardList">
-        {planQueue.map(row => <article key={row.item.id} className="approvalsItemCard">
+        {planQueue.map(row => <article key={row.item.id} className={'approvalsItemCard' + (selectedPlanIds[row.item.id] ? ' isSelected' : '')}>
           <div className="approvalsItemTop">
             <div className="approvalsInlineMeta">
+              {capabilities.approveRepair && (
+                <input
+                  type="checkbox"
+                  className="approvalsItemCheck"
+                  checked={Boolean(selectedPlanIds[row.item.id])}
+                  onChange={() => toggleSelectPlan(row.item.id)}
+                  disabled={batchBusy}
+                  aria-label={`Chọn hạng mục ${row.item.id.slice(0, 4)} để duyệt hàng loạt`}
+                />
+              )}
               <strong>Hạng mục sửa chữa</strong>
               <ShortId value={row.item.id} label="mã hạng mục" compact/>
               <StatusPill tone="wait">{repairStatusLabel(row.item)}</StatusPill>

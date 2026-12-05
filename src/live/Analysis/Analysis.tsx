@@ -1,7 +1,7 @@
 import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {
   ArrowLeft,ArrowRight,Clock,Eye,EyeOff,Film,Filter,Map as MapIcon,Maximize2,
-  MapPin,Minimize2,RefreshCw,ShieldCheck,Video,
+  MapPin,Minimize2,RefreshCw,Tag,Video,
 } from 'lucide-react';
 import {request,writeJson} from '../core/http';
 import {projectRoot} from '../core/schedule';
@@ -12,7 +12,7 @@ import {defectName,reasonLabel,statusLabel} from '../core/labels';
 import {workspaceHref} from '../core/navigation';
 import {DatasetCoverageView} from '../Coverage/Coverage';
 import {EvidenceDialog} from '../../components/EvidenceDialog/EvidenceDialog';
-import {AnalysisPlayer,validBox,type BoundingBox,type ScrubberMarker} from './AnalysisPlayer';
+import {AnalysisPlayer,validBox,type BoundingBox,type OverlayDetection,type ScrubberMarker} from './AnalysisPlayer';
 import {useCheckedCommand} from '../core/useCheckedCommand';
 import {usePreviewConfig} from '../core/preview';
 import './Analysis.scss';
@@ -60,6 +60,19 @@ async function works(project:string,dataset:string,signal:AbortSignal) {
     if (!page.items.length) throw Error('Danh sách lượt phân tích chưa tải đầy đủ.');
   }
   return {taskId:submission.surveyTaskId,rows};
+}
+
+function coordinatesAtMs(track:Track | undefined, work:Work, ms:number | undefined): {text:string; position?:[number,number]} {
+  if (ms === undefined || !Number.isFinite(ms) ||
+      track?.workId !== work.workId || track.attemptId !== work.currentAttemptId || track.sourceVideoFileId !== work.sourceVideoFileId ||
+      track.positionMeaning !== 'DRONE_REFERENCE_NOT_GROUND_LOCATION' ||
+      !['PAIRED_SRT','EMBEDDED_SRT','EXTERNAL_SRT'].includes(track.measuredTelemetryStatus)) {
+    return {text:'Chưa có GPS đo được cho lượt này'};
+  }
+  const cue = track.intervals?.find(row => row.startMs <= ms && row.endMs > ms);
+  if (!cue || !Number.isFinite(cue.latitude) || Math.abs(cue.latitude)>90 ||
+      !Number.isFinite(cue.longitude) || Math.abs(cue.longitude)>180) return {text:'Chưa có GPS tại khung hình'};
+  return {text:cue.latitude.toFixed(6)+', '+cue.longitude.toFixed(6), position:[cue.longitude,cue.latitude]};
 }
 
 function coordinates(track:Track | undefined,candidate:Candidate): {text:string; position?:[number,number]} {
@@ -143,6 +156,8 @@ function Player({project,work,isBaseline,refresh}: {project:string;work:Work;isB
   const [large,setLarge] = useState(false);
   const [viewMode,setViewMode] = useState<'video'|'map'>('video');
   const [showOverlay,setShowOverlay] = useState(true);
+  const [showLabels,setShowLabels] = useState(true);
+  const [liveMs,setLiveMs] = useState<number>();
   const [playbackRate,setPlaybackRate] = useState(1);
   const [pauseAtDetection,setPauseAtDetection] = useState(false);
   const [fullscreen,setFullscreen] = useState(false);
@@ -309,7 +324,9 @@ function Player({project,work,isBaseline,refresh}: {project:string;work:Work;isB
   });
 
   const detection = activeEntry?.cached ?? (row ? candidate.data ?? undefined : undefined);
-  const gps = detection ? coordinates(track.data,detection) : undefined;
+  const liveGps = liveMs !== undefined ? coordinatesAtMs(track.data, work, liveMs) : undefined;
+  const detectionGps = detection ? coordinates(track.data,detection) : undefined;
+  const gps = liveGps?.position ? liveGps : detectionGps;
   const confidence = detection && Number.isFinite(detection.confidence)
     ? (100*detection.confidence).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%' : '';
   const playable = !videoError && preview.data?.status === 'READY';
@@ -368,6 +385,22 @@ function Player({project,work,isBaseline,refresh}: {project:string;work:Work;isB
       label: defectName(r.item.typeCode),
       active: r.item.detectionId === row?.detectionId,
     })), [visibleItems, row?.detectionId]);
+
+  const overlayDetections: OverlayDetection[] = useMemo(() =>
+    visibleItems.flatMap(r => {
+      const box = r.cached?.boundingBox;
+      if (!validBox(box) || typeof r.ts !== 'number' || !Number.isFinite(r.ts)) return [];
+      const confPct = r.conf !== undefined && Number.isFinite(r.conf)
+        ? `${Math.round(r.conf * 100)}%` : '';
+      return [{
+        detectionId: r.item.detectionId,
+        timestampMs: r.ts,
+        boundingBox: box,
+        confidence: r.conf,
+        label: [defectName(r.item.typeCode), confPct].filter(Boolean).join(' · '),
+        active: r.item.detectionId === row?.detectionId,
+      }];
+    }), [visibleItems, row?.detectionId]);
 
   const name = detection ? defectName(detection.typeCode) : row ? defectName(row.typeCode) : '';
   const retryMedia = () => {
@@ -434,6 +467,11 @@ function Player({project,work,isBaseline,refresh}: {project:string;work:Work;isB
               {showOverlay ? <Eye size={14} aria-hidden="true"/> : <EyeOff size={14} aria-hidden="true"/>}
               Khung AI
             </button>
+            <button type="button" className={'secondary analysisToggleBtn' + (showLabels && showOverlay ? ' isOn' : '')}
+              aria-pressed={showLabels} disabled={!showOverlay} onClick={() => setShowLabels(v => !v)}>
+              <Tag size={14} aria-hidden="true"/>
+              Nhãn lỗi
+            </button>
             <label className="analysisSpeed">
               <span>Tốc độ</span>
               <select value={playbackRate} onChange={e => setPlaybackRate(Number(e.target.value))} aria-label="Tốc độ phát video">
@@ -458,8 +496,9 @@ function Player({project,work,isBaseline,refresh}: {project:string;work:Work;isB
           </EmptyState>}
         </div> : playable
           ? <AnalysisPlayer key={videoRetry} src={previewPath} detection={detection}
-              showOverlay={showOverlay} playbackRate={playbackRate} pauseAtDetection={pauseAtDetection}
-              markers={markers} onSelectMarker={selectById}
+              detections={overlayDetections}
+              showOverlay={showOverlay} showLabels={showLabels} playbackRate={playbackRate} pauseAtDetection={pauseAtDetection}
+              markers={markers} onSelectMarker={selectById} onTimeUpdateMs={setLiveMs}
               label={detection ? [name,confidence].filter(Boolean).join(' · ') : undefined}
               onError={() => setVideoError(true)}/>
           : <div className="analysisPlaceholder">

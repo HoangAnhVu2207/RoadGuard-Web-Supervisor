@@ -6,34 +6,48 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 .lifecycleStep {
   position: relative;
   display: grid;
   align-content: start;
-  gap: 8px;
-  padding: 16px;
+  justify-items: start;
+  gap: 10px;
+  padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 
-  &.is-ok { border-color: #b7dec0; background: #fbfefb; }
-  &.is-wait { border-color: #fdba74; background: #fffbf6; }
-  h2 { margin: 0; font-size: 16px; font-weight: 700; }
-  p { margin: 0; font-size: 12.5px; color: var(--muted); }
+  &.is-ok {
+    border-color: rgba(22, 163, 74, 0.34);
+    background: color-mix(in srgb, var(--surface, #fff) 95%, #16a34a 5%);
+  }
+  &.is-wait {
+    border-color: rgba(234, 88, 12, 0.4);
+    background: color-mix(in srgb, var(--surface, #fff) 94%, #ea580c 6%);
+  }
+  h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
+  p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 }
-.lifecycleStepTop { display: flex; align-items: center; justify-content: space-between; }
+.lifecycleStepTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .lifecycleStepNum {
-  font-size: 11.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent);
+  font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent);
 }
 .lifecycleStepIcon {
-  width: 34px; height: 34px; border-radius: 9px; background: #fff1e5; color: var(--accent);
+  width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
   display: grid; place-items: center;
 }
 .lifecycleConnector {
-  position: absolute; right: -15px; top: 50%; transform: translateY(-50%); z-index: 2;
-  color: #b7a697; background: var(--canvas); border-radius: 99px;
+  position: absolute; right: -16px; top: 50%; transform: translateY(-50%); z-index: 2;
+  width: 18px; height: 18px; padding: 2px;
+  color: var(--muted); background: var(--canvas, #faf7f2); border: 1px solid var(--line); border-radius: 99px;
 }
 .lifecycleTwoCol {
   display: grid;
@@ -41,17 +55,46 @@
   gap: 16px;
   align-items: start;
 }
-.lifecycleSupporting { gap: 10px; h2 { margin: 0; } }
-.lifecycleSupporting ul, .reportWarnings ul { margin: 4px 0; padding-inline-start: 20px; }
-.lifecycleSupporting li + li, .reportWarnings li + li { margin-top: 5px; }
+.lifecycleSupporting {
+  gap: 12px;
+  h2 { margin: 0; }
+  .recordLink { justify-self: start; }
+}
+.lifecycleSupporting ul, .reportWarnings ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.lifecycleSupporting li, .reportWarnings li {
+  position: relative;
+  padding: 8px 12px 8px 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--line) 28%, transparent);
+  font-size: 13.5px;
+  line-height: 1.45;
+  &::before {
+    content: '';
+    position: absolute;
+    left: 11px;
+    top: 15px;
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background: var(--accent);
+  }
+}
 .lifecycleSupporting p { color: var(--muted); margin: 0; }
 .lifecycleCounts {
-  display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 12px; border-radius: 8px; background: #faf7f2;
-  font-size: 13.5px; color: #5b4d42;
-  strong { color: var(--ink); font-size: 15px; }
+  display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 14px; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface, #fff));
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  font-size: 13.5px; color: var(--muted);
+  strong { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
 }
 .lifecycleHistoryRow {
-  padding-top: 8px; border-top: 1px solid #f0e9e0;
+  padding-top: 10px; border-top: 1px solid var(--line);
   &:first-of-type { border-top: 0; padding-top: 0; }
   p { margin-top: 3px; font-size: 13px; }
 }

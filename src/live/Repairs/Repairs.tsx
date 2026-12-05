@@ -10,8 +10,8 @@ import {ReportExport} from '../Operations/ReportDetails';
 import {EvidenceDialog} from '../../components/EvidenceDialog/EvidenceDialog';
 import {BeforeAfterSlider} from '../shared/BeforeAfterSlider/BeforeAfterSlider';
 import {
-  isFastTrack, isNormalRepair, readRepairEligibility, repairItemHref, repairItems,
-  repairRoot, repairStatusLabel, supervisorDecision, type RepairItem,
+  isFastTrack, isNormalRepair, readPackagePlanning, readRepairEligibility, readTaskAssignees,
+  repairItemHref, repairItems, repairRoot, repairStatusLabel, supervisorDecision, type RepairItem,
 } from './repairs.api';
 import {RepairCorrection} from './RepairCorrection';
 import {usePreviewConfig} from '../core/preview';
@@ -349,6 +349,17 @@ function ItemDetail({project,path}: {project:string;path:string}) {
   const intent = useRef<{fingerprint:string;key:string}|undefined>(undefined);
   const item = useResource(path+revision,signal=>request<RepairItem>(path,{signal}));
   const history = useResource(path+'/history'+revision,signal=>request<History>(path+'/history',{signal}));
+  const packId = path.split('/').at(-3) ?? '';
+  const planning = useResource(packId ? `repair-planning:${project}:${packId}:${revision}` : '', signal =>
+    packId ? readPackagePlanning(project, packId, signal) : Promise.resolve(null));
+  const taskIds = useMemo(
+    () => [...new Set((history.data?.attempts ?? []).map(a => a.taskId).filter(Boolean))],
+    [history.data],
+  );
+  const assignees = useResource(
+    taskIds.length ? `repair-assignees:${project}:${taskIds.join(',')}` : '',
+    signal => taskIds.length ? readTaskAssignees(project, taskIds, signal) : Promise.resolve([]),
+  );
   const current = item.data;
   const action = current && isNormalRepair(current) && supervisorDecision(current.state);
   const {capabilities} = usePreviewConfig();
@@ -391,6 +402,27 @@ function ItemDetail({project,path}: {project:string;path:string}) {
       </>}
     </header>
     {action && !canDecide && <ReadOnlyBanner note={`Hạng mục này đang chờ giám sát viên ${action === 'approve' ? 'duyệt phương án' : 'xác nhận hoàn tất'}, nhưng phiên hiện tại đang ở chế độ chỉ đọc.`}/>}
+    {(planning.data || (assignees.data && assignees.data.length > 0)) && <section className="panel stack">
+      <h2>Kế hoạch gói &amp; Đội phụ trách</h2>
+      {planning.data && <div className="recordFacts">
+        {(planning.data.title || planning.data.name) && <span><strong>Gói:</strong> {planning.data.title || planning.data.name}</span>}
+        {planning.data.status && <span>Trạng thái gói: {planning.data.status}</span>}
+        {planning.data.plannedStartAt && <span>Dự kiến bắt đầu {formatDateTime(planning.data.plannedStartAt)}</span>}
+        {planning.data.plannedEndAt && <span>Dự kiến hoàn thành {formatDateTime(planning.data.plannedEndAt)}</span>}
+        {typeof (planning.data.totalItems ?? planning.data.itemCount) === 'number' && (
+          <span>Số hạng mục trong gói: {planning.data.totalItems ?? planning.data.itemCount}</span>
+        )}
+      </div>}
+      {assignees.data && assignees.data.length > 0 && <div className="recordFacts">
+        <span><strong>Phụ trách hiện trường:</strong></span>
+        {assignees.data.map((person, idx) => (
+          <span key={person.taskId + '-' + idx}>
+            {person.displayName || person.fullName || person.email || person.userId?.slice(0, 8) || 'Nhân sự'}
+            {person.role ? ` (${roleLabel(person.role)})` : ''}
+          </span>
+        ))}
+      </div>}
+    </section>}
     {current && isFastTrack(current) && <FastTrackEligibility item={current} path={path}/>}
     <ResourceState state={history} loading="Đang tải minh chứng…"/>
     {history.data && <div className="repairComparison">

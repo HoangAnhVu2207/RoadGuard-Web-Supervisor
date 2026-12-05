@@ -1,7 +1,7 @@
 import {lazy, Suspense, useEffect, useRef, useState} from 'react';
 import {useGSAP} from '@gsap/react';
 import {gsap} from 'gsap';
-import {ArrowLeft, LogOut, Menu, Route} from 'lucide-react';
+import {ArrowLeft, LogOut, Menu, Route, UserCircle} from 'lucide-react';
 import {ToastStack, ToastStackProvider} from '@/components/arc/toast-stack/toast-stack';
 import ThemeSwitch from '@/components/arc/theme-switch/theme-switch';
 import Tooltip from '@/components/arc/tooltip/tooltip';
@@ -18,6 +18,8 @@ import Agenda from '../../Agenda/Agenda';
 import {usePreviewConfig} from '../../core/preview';
 import './Workspace.scss';
 
+const Dashboard = lazy(() => import('../../Dashboard/Dashboard'));
+const Profile = lazy(() => import('../../Profile/Profile'));
 const Approvals = lazy(() => import('../../Approvals/Approvals'));
 const UrgentSafety = lazy(() => import('../../UrgentSafety/UrgentSafety'));
 const OfflineCoordination = lazy(() => import('../../OfflineCoordination/OfflineCoordination'));
@@ -153,9 +155,12 @@ export default function Workspace({displayName,signOut,error}: {displayName:stri
             aria-controls="sup-mobile-nav" aria-expanded={mobileMenu} aria-label="Mở điều hướng" onClick={()=>setMobileMenu(true)}>
             <Menu size={21} aria-hidden="true"/>
           </button>
-          <a className="supMobileBrand" href={workspaceHref(projectKey)}><Route size={20} aria-hidden="true"/>RoadGuard</a>
+          <a className="supMobileBrand" href={workspaceHref(projectKey, 'dashboard')}><Route size={20} aria-hidden="true"/>RoadGuard</a>
           {available?.length ? <ProjectPicker projects={available} value={projectKey}
-            onChange={nextId => { location.hash = workspaceHref(nextId, section); }}/> : null}
+            onChange={nextId => {
+              const targetSection = section === 'dashboard' || section === 'profile' ? 'project' : section;
+              location.hash = workspaceHref(nextId, targetSection);
+            }}/> : null}
         </div>
         <div className="supAccount">
           <AppUserGuideButton project={projectKey}/>
@@ -164,7 +169,12 @@ export default function Workspace({displayName,signOut,error}: {displayName:stri
           </Tooltip>
           <NotificationBell project={projectKey} active={kind === 'notifications'}/>
           <span className="supAccountDivider" aria-hidden="true"/>
-          <span className="supAccountName" title={displayName}>{displayName}</span>
+          <Tooltip content="Hồ sơ cá nhân">
+            <a className="supAccountName" href="#/profile" aria-current={kind === 'profile' ? 'page' : undefined}
+              style={{display:'inline-flex',alignItems:'center',gap:6,textDecoration:'none',color:'inherit'}}>
+              <UserCircle size={17} aria-hidden="true"/><span>{displayName}</span>
+            </a>
+          </Tooltip>
           <Tooltip content="Đăng xuất">
             <button type="button" className="supIconButton supSignOut" aria-label="Đăng xuất" onClick={signOut}>
               <LogOut size={18} aria-hidden="true"/>
@@ -179,7 +189,7 @@ export default function Workspace({displayName,signOut,error}: {displayName:stri
           <ArrowLeft size={17} aria-hidden="true"/>{back.label}
         </a>}
         {!available && <ResourceState state={state} loading="Đang tải dự án…"/>}
-        {available && !project && !creating && kind!=='notifications' &&
+        {available && !project && !creating && kind!=='notifications' && kind!=='dashboard' && kind!=='profile' &&
           <EmptyState title={available.length ? 'Dự án này ngoài phạm vi của bạn.' : 'Chưa có dự án trong phạm vi của bạn.'}>
             {available.length ? 'Chọn một dự án trong danh sách ở đầu trang.'
               : capabilities.createProject ? <a href="#/projects/new">Tạo dự án</a> : undefined}
@@ -188,6 +198,8 @@ export default function Workspace({displayName,signOut,error}: {displayName:stri
           {creating ? capabilities.createProject
             ? <ProjectForm created={id=>{setRevision(value=>value+1);location.hash=workspaceHref(id,'project');}}/>
             : <EmptyState title="Chức năng tạo dự án chưa khả dụng."/>
+          : kind === 'dashboard' ? <Dashboard projects={available ?? []} onRefresh={() => setRevision(v => v + 1)}/>
+          : kind === 'profile' ? <Profile displayName={displayName}/>
           : kind === 'notifications' ? <Inbox project={projectKey} id={id}/>
           : project && (!kind ? <Agenda key={projectKey} project={projectKey}/>
           : kind === 'approvals' ? <Approvals key={projectKey} project={projectKey} initialTab={id}/>

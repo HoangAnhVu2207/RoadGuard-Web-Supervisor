@@ -107,6 +107,84 @@
 .caseCommands fieldset { display: grid; gap: 9px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .caseCommands label { display: grid; gap: 4px; }
 .caseCommands :is(select, textarea) { width: 100%; min-height: 44px; }
+.caseConfirmCheck {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+}
+.caseMapHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.caseMapToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px !important;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+.caseLinkedDefects h2 { font-size: 15.5px; margin: 0; }
+.caseDefectHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.caseDefectChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.caseDefectChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px !important;
+  padding: 5px 11px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.caseDefectPreview {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fdfaf5;
+  display: grid;
+  gap: 8px;
+}
+.caseDefectPreviewHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.caseDefectClose {
+  min-height: 32px !important;
+  padding: 4px 8px;
+}
+.caseDefectFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+  div.full { grid-column: 1 / -1; }
+  dt { font-size: 11.5px; color: var(--muted); }
+  dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+}
 .caseNotice { color: var(--ink); padding: 9px 12px; border-left: 3px solid var(--accent); background: #fff5ec; margin: 0; }
 @media (max-width: 960px) {
   .caseColumns { grid-template-columns: minmax(0, 1fr); }

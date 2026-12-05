@@ -16,7 +16,7 @@ import '../shared/RecordMeta/Records.scss';
 import '../shared/DataTable/DataTable.scss';
 import './Personnel.scss';
 
-type Directory = 'project' | 'company';
+type Directory = 'project' | 'contacts' | 'company';
 type Selection = {kind:'person'; person:Person} | {kind:'profile' | 'invite'};
 const pageSize = 20;
 const memberDate = (value:string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value) : formatDateTime(value);
@@ -34,13 +34,32 @@ export default function Personnel({project}: {project:string}) {
   const search = useRef<HTMLInputElement>(null);
   const path = directory === 'company' ? '/users' : projectRoot(project)+'/members';
   const state = useResource(path,signal=>loadDirectory(path,signal));
+  const contactsPath = projectRoot(project)+'/member-contacts';
+  const projectContactsState = useResource(
+    directory === 'contacts' ? contactsPath : '',
+    signal => directory === 'contacts' ? pages<Contact>(contactsPath, signal) : Promise.resolve(null),
+  );
+  const contactByMember = useMemo(() => {
+    const map = new Map<string, Contact>();
+    for (const c of projectContactsState.data ?? []) {
+      map.set(c.membershipId || c.userId, c);
+      map.set(c.userId, c);
+    }
+    return map;
+  }, [projectContactsState.data]);
   const people = state.data?.map(person=>directory === 'company' ? updates[person.userId] ?? person : person);
   const roles = Array.from(new Set(people?.map(person=>person.role) ?? []));
-  const rows = people?.filter(person=>(!role || person.role === role) && (
-    searchText(person.displayName).includes(searchText(query))
-    || (person.email && person.email.toLowerCase().includes(query.trim().toLowerCase()))
-    || person.userId.toLowerCase().includes(query.trim().toLowerCase())
-  ));
+  const rows = people?.filter(person=>{
+    const c = directory === 'contacts' ? contactByMember.get(person.membershipId ?? person.userId) ?? contactByMember.get(person.userId) : undefined;
+    return (!role || person.role === role) && (
+      searchText(person.displayName).includes(searchText(query))
+      || (person.email && person.email.toLowerCase().includes(query.trim().toLowerCase()))
+      || (c?.email && c.email.toLowerCase().includes(query.trim().toLowerCase()))
+      || (c?.phoneNumber && c.phoneNumber.toLowerCase().includes(query.trim().toLowerCase()))
+      || (c?.organization && searchText(c.organization).includes(searchText(query)))
+      || person.userId.toLowerCase().includes(query.trim().toLowerCase())
+    );
+  });
   const dupIds = useMemo(() => duplicatedPrefixes((people ?? []).map(p => p.userId)), [people]);
   const pageCount = Math.ceil((rows?.length ?? 0)/pageSize);
   const currentPage = Math.min(page,Math.max(0,pageCount-1));
@@ -68,7 +87,7 @@ export default function Personnel({project}: {project:string}) {
     <header className="supFeatureTitle personnelTitle">
       <div>
         <h1>Nhân sự</h1>
-        {people && <p>{people.length} {directory === 'company' ? 'nhân sự trong công ty' : 'thành viên dự án'}</p>}
+        {people && <p>{people.length} {directory === 'company' ? 'nhân sự trong công ty' : directory === 'contacts' ? 'liên hệ thành viên dự án' : 'thành viên dự án'}</p>}
       </div>
       <button type="button" className="secondary recordLink" onClick={event=>open({kind:'profile'},event.currentTarget)}>
         <UserRound size={17} aria-hidden="true"/>Hồ sơ của tôi
@@ -78,6 +97,7 @@ export default function Personnel({project}: {project:string}) {
       <div className="personnelActions">
         <div className="personnelTabs" role="group" aria-label="Phạm vi danh sách nhân sự">
           <button type="button" aria-pressed={directory === 'project'} onClick={()=>switchDirectory('project')}>Thành viên dự án</button>
+          <button type="button" aria-pressed={directory === 'contacts'} onClick={()=>switchDirectory('contacts')}>Liên hệ dự án</button>
           <button type="button" aria-pressed={directory === 'company'} onClick={()=>switchDirectory('company')}>Danh bạ công ty</button>
         </div>
         {directory === 'company' && editable && <button type="button" className="primary recordLink" onClick={event=>open({kind:'invite'},event.currentTarget)}>
@@ -95,6 +115,7 @@ export default function Personnel({project}: {project:string}) {
       </div>
     </div>
     <ResourceState state={state} loading="Đang tải danh sách nhân sự…"/>
+    {directory === 'contacts' && <ResourceState state={projectContactsState} loading="Đang tải danh bạ liên hệ dự án…"/>}
     {rows?.length === 0 && ((query || role) ? <EmptyState title="Không tìm thấy nhân sự theo bộ lọc.">
       <button type="button" className="secondary" onClick={()=>{reset();search.current?.focus();}}>Xóa bộ lọc</button>
     </EmptyState> : <EmptyState title={directory === 'company' ? 'Danh bạ công ty chưa có nhân sự.' : 'Dự án chưa có thành viên.'}/>)}
@@ -105,36 +126,47 @@ export default function Personnel({project}: {project:string}) {
           <thead>
             <tr>
               <th>Họ tên</th>
-              <th style={{width: '220px'}}>Vai trò</th>
-              <th>Liên hệ</th>
-              <th style={{width: '165px'}}>Mã nhân sự</th>
-              <th style={{width: '150px'}}>Trạng thái</th>
-              <th style={{width: '160px'}} className="rgAlign-right">Thao tác</th>
+              <th style={{width: '210px'}}>Vai trò</th>
+              <th>{directory === 'contacts' ? 'Email & SĐT' : 'Liên hệ'}</th>
+              {directory === 'contacts' && <th>Đơn vị công tác</th>}
+              <th style={{width: '155px'}}>Mã nhân sự</th>
+              <th style={{width: '140px'}}>Trạng thái</th>
+              <th style={{width: '150px'}} className="rgAlign-right">Thao tác</th>
             </tr>
           </thead>
           <tbody>
-            {visible.map(person => <tr key={person.membershipId ?? person.userId}>
-              <td>
-                <h2 className="personnelTableName">
-                  <UserRound size={15} aria-hidden="true"/>
-                  <span>{person.displayName}</span>
-                </h2>
-              </td>
-              <td>
-                <span>{roleLabel(person.role)}</span>
-                {person.isPrimary && <span className="personnelPrimaryTag">Phụ trách chính</span>}
-              </td>
-              <td className="personnelContactCell">
-                {person.email || person.phoneNumber || (person.validFrom ? `Từ ${memberDate(person.validFrom)}` : '—')}
-              </td>
-              <td><ShortId value={person.userId} label="mã nhân sự" disambiguate={dupIds} compact/></td>
-              <td><StatusPill tone={person.status === 'ACTIVE' ? 'ok' : 'neutral'}>{accountStatus(person.status)}</StatusPill></td>
-              <td className="rgAlign-right">
-                <button type="button" className="secondary personnelRowBtn" onClick={event=>open({kind:'person',person},event.currentTarget)}>
-                  Xem hồ sơ <ArrowUpRight size={15} aria-hidden="true"/>
-                </button>
-              </td>
-            </tr>)}
+            {visible.map(person => {
+              const c = directory === 'contacts'
+                ? contactByMember.get(person.membershipId ?? person.userId) ?? contactByMember.get(person.userId)
+                : undefined;
+              const email = c?.email ?? person.email;
+              const phone = c?.phoneNumber ?? person.phoneNumber;
+              return <tr key={person.membershipId ?? person.userId}>
+                <td>
+                  <h2 className="personnelTableName">
+                    <UserRound size={15} aria-hidden="true"/>
+                    <span>{person.displayName}</span>
+                  </h2>
+                </td>
+                <td>
+                  <span>{roleLabel(person.role)}</span>
+                  {person.isPrimary && <span className="personnelPrimaryTag">Phụ trách chính</span>}
+                </td>
+                <td className="personnelContactCell">
+                  {directory === 'contacts'
+                    ? [email, phone ? `${phone}${c?.phoneNumberConfirmed ? ' ✓' : ''}` : ''].filter(Boolean).join(' · ') || '—'
+                    : (email || phone || (person.validFrom ? `Từ ${memberDate(person.validFrom)}` : '—'))}
+                </td>
+                {directory === 'contacts' && <td>{c?.organization || '—'}</td>}
+                <td><ShortId value={person.userId} label="mã nhân sự" disambiguate={dupIds} compact/></td>
+                <td><StatusPill tone={person.status === 'ACTIVE' ? 'ok' : 'neutral'}>{accountStatus(person.status)}</StatusPill></td>
+                <td className="rgAlign-right">
+                  <button type="button" className="secondary personnelRowBtn" onClick={event=>open({kind:'person',person},event.currentTarget)}>
+                    Xem hồ sơ <ArrowUpRight size={15} aria-hidden="true"/>
+                  </button>
+                </td>
+              </tr>;
+            })}
           </tbody>
         </table>
       </div>

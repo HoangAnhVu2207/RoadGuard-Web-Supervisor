@@ -1,12 +1,14 @@
 import {useEffect, useRef, useState, type FormEventHandler, type ReactNode} from 'react';
 import {useGSAP} from '@gsap/react';
 import {gsap} from 'gsap';
-import {ArrowRight, Route} from 'lucide-react';
+import {ArrowLeft, ArrowRight, KeyRound, Route} from 'lucide-react';
 import {Input} from '@/components/arc/input/input';
 import {PasswordField} from '@/components/arc/password-field/password-field';
 import {Button} from '@/components/arc/button/button';
 import {Alert} from '@/components/arc/alert/alert';
 import {RoadPhoto} from '../../../components/RoadPhoto/RoadPhoto';
+import {requestPasswordRecovery} from '../../core/session';
+import {errorText} from '../../core/http';
 import styles from './SupervisorLogin.module.scss';
 
 gsap.registerPlugin(useGSAP);
@@ -58,6 +60,10 @@ const viPasswordMessages = {showPassword: 'Hiện mật khẩu', hidePassword: '
 
 export function SupervisorLogin({loading, signingIn, error, notice, onSubmit}: LoginProps) {
   const [clientError, setClientError] = useState('');
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryDone, setRecoveryDone] = useState('');
   const status = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (notice) status.current?.focus();
@@ -73,6 +79,56 @@ export function SupervisorLogin({loading, signingIn, error, notice, onSubmit}: L
     setClientError('');
     onSubmit(event);
   };
+
+  const handleRecovery: FormEventHandler<HTMLFormElement> = async event => {
+    event.preventDefault();
+    const email = recoveryEmail.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setClientError('Vui lòng nhập email hợp lệ để gửi yêu cầu khôi phục mật khẩu.');
+      return;
+    }
+    setClientError('');
+    setRecoveryDone('');
+    setRecoveryBusy(true);
+    try {
+      await requestPasswordRecovery(email);
+      setRecoveryDone('Đã gửi yêu cầu khôi phục mật khẩu. Quản trị viên hoặc hệ thống sẽ hướng dẫn đặt lại qua email của bạn.');
+    } catch (e) {
+      setClientError(errorText(e));
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  if (recoveryMode) {
+    return <AccessScene>
+      <form className={styles.form} onSubmit={e => void handleRecovery(e)} noValidate aria-labelledby="signin-title" aria-busy={recoveryBusy}>
+        <div className={styles.formHeading}>
+          <h1 id="signin-title">Khôi phục mật khẩu</h1>
+          <p className={styles.description}>Nhập email tài khoản Supervisor để gửi yêu cầu cấp lại mật khẩu.</p>
+        </div>
+        {recoveryDone && <Alert tone="success" title="Đã ghi nhận yêu cầu">{recoveryDone}</Alert>}
+        <Input
+          id="sup-recovery-email"
+          name="recoveryEmail"
+          type="email"
+          label="Email tài khoản"
+          autoComplete="username"
+          placeholder="supervisor@roadguard.vn"
+          value={recoveryEmail}
+          onChange={e => setRecoveryEmail(e.target.value)}
+          required
+        />
+        <div className={styles.errorSlot}><AccessError error={clientError}/></div>
+        <Button type="submit" variant="primary" size="lg" loading={recoveryBusy} disabled={recoveryBusy} className={styles.submit}>
+          <KeyRound size={16} aria-hidden="true"/>{recoveryBusy ? 'Đang gửi yêu cầu…' : 'Gửi yêu cầu khôi phục'}
+        </Button>
+        <Button type="button" variant="ghost" disabled={recoveryBusy} onClick={() => { setRecoveryMode(false); setClientError(''); setRecoveryDone(''); }}>
+          <ArrowLeft size={16} aria-hidden="true"/>Quay lại đăng nhập
+        </Button>
+      </form>
+    </AccessScene>;
+  }
 
   return <AccessScene>
     <form className={styles.form} onSubmit={handleSubmit} noValidate aria-labelledby="signin-title" aria-busy={signingIn}>
@@ -102,6 +158,9 @@ export function SupervisorLogin({loading, signingIn, error, notice, onSubmit}: L
       {loading && <p className={styles.loading} role="status">Đang kiểm tra phiên làm việc…</p>}
       <Button type="submit" variant="primary" size="lg" loading={signingIn} disabled={loading || signingIn} className={styles.submit}>
         {signingIn ? 'Đang đăng nhập…' : 'Đăng nhập'}<ArrowRight size={17} aria-hidden="true"/>
+      </Button>
+      <Button type="button" variant="ghost" disabled={loading || signingIn} onClick={() => { setRecoveryMode(true); setClientError(''); }}>
+        Quên mật khẩu?
       </Button>
     </form>
   </AccessScene>;

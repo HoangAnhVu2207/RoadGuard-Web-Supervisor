@@ -1,5 +1,5 @@
 import {lazy, Suspense, useMemo, useRef, useState, type FormEvent} from 'react';
-import {ArrowRight, ImageOff, MapPinned, MessageSquare} from 'lucide-react';
+import {AlertTriangle, ArrowRight, ImageOff, Layers, MapPinned, MessageSquare, X} from 'lucide-react';
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control';
 import {pages, request, writeJson} from '../core/http';
 import {useResource} from '../core/resource';
@@ -13,7 +13,8 @@ import {usePreviewConfig} from '../core/preview';
 import {useCheckedCommand} from '../core/useCheckedCommand';
 import {geometry, type Position} from '../Geometry/geometry.api';
 import {
-  routingReason, unassigned, type CaseRecord, type CaseReport, type EvidenceSource, type Photo,
+  loadCompanyRoadMap, loadDefectDetail, routingReason, unassigned,
+  type CaseRecord, type CaseReport, type EvidenceSource, type Photo,
   type RoutingCandidates, type RoutingDecision, type RoutingReply,
 } from './cases.api';
 import {EvidenceDialog} from '../../components/EvidenceDialog/EvidenceDialog';
@@ -161,6 +162,8 @@ function CaseDetail({id, project}: {id:string; project:string}) {
   const [notice, setNotice] = useState('');
   const [source, setSource] = useState<EvidenceSource>();
   const [cursors, setCursors] = useState<string[]>([]);
+  const [showCompanyMap, setShowCompanyMap] = useState(true);
+  const [selectedDefectId, setSelectedDefectId] = useState<string>();
   const candidateHeading = useRef<HTMLHeadingElement>(null);
   const record = useResource(root, signal => request<CaseRecord>(root,{signal}));
   const current = recordOverride ?? record.data;
@@ -208,10 +211,21 @@ function CaseDetail({id, project}: {id:string; project:string}) {
     return undefined;
   }, [source, reports.data]);
 
-  const routeGeom = useResource(allowed && selectedGps ? 'case-geom/' + project : '', async signal => {
-    if (!allowed || !selectedGps) return null;
+  const routeGeom = useResource(allowed ? 'case-geom/' + project : '', async signal => {
+    if (!allowed) return null;
     try { return await geometry(project, signal); } catch { return null; }
   });
+
+  const companyMap = useResource(allowed ? 'company-road-map' : '', signal =>
+    allowed ? loadCompanyRoadMap(signal) : Promise.resolve(null));
+
+  const defectProjectId = current?.projectId ?? project;
+  const defectDetail = useResource(
+    selectedDefectId && defectProjectId ? `defect:${defectProjectId}:${selectedDefectId}` : '',
+    signal => selectedDefectId && defectProjectId
+      ? loadDefectDetail(defectProjectId, selectedDefectId, signal)
+      : Promise.resolve(null),
+  );
 
   const candidateData = candidateState.data;
   const candidateRows = candidateData && [...candidateData.candidates].sort((left,right)=>
@@ -225,6 +239,9 @@ function CaseDetail({id, project}: {id:string; project:string}) {
   }, [candidateRows]);
 
   const historyRows = historyOverride ?? history.data;
+  const companySegments = companyMap.data?.segments ?? [];
+  const hasMapContent = Boolean(selectedGps || routeGeom.data?.line || companySegments.length > 0);
+
   function choose(value:EvidenceSource) {
     setCursors([]);
     setSource(value);
@@ -257,6 +274,47 @@ function CaseDetail({id, project}: {id:string; project:string}) {
     {notice && <p className="caseNotice" role="status">{notice}</p>}
     {allowed && <div className="caseColumns">
       <div className="stack caseReports">
+        {current.defectIds.length > 0 && <section className="recordCard stack caseLinkedDefects">
+          <div className="caseDefectHeader">
+            <h2>Khiếm khuyết liên kết ({current.defectIds.length})</h2>
+            <span className="recordFacts">Chọn mã để xem nhanh chi tiết khiếm khuyết</span>
+          </div>
+          <div className="caseDefectChips">
+            {current.defectIds.map(defectId => (
+              <button
+                key={defectId}
+                type="button"
+                className="secondary caseDefectChip"
+                aria-pressed={selectedDefectId === defectId}
+                onClick={() => setSelectedDefectId(prev => prev === defectId ? undefined : defectId)}
+              >
+                <AlertTriangle size={14} aria-hidden="true"/>
+                <span>{defectId.slice(0, 8)}</span>
+              </button>
+            ))}
+          </div>
+          {selectedDefectId && <div className="caseDefectPreview" aria-live="polite">
+            <div className="caseDefectPreviewHead">
+              <strong>Chi tiết khiếm khuyết <ShortId value={selectedDefectId} label="mã khiếm khuyết" compact/></strong>
+              <button type="button" className="secondary caseDefectClose" aria-label="Đóng xem nhanh" onClick={() => setSelectedDefectId(undefined)}>
+                <X size={15} aria-hidden="true"/>
+              </button>
+            </div>
+            <ResourceState state={defectDetail} loading="Đang tải chi tiết khiếm khuyết…"/>
+            {defectDetail.data && <dl className="caseDefectFacts">
+              <div><dt>Loại lỗi</dt><dd>{defectDetail.data.defectTypeName ?? defectDetail.data.defectTypeCode ?? defectDetail.data.type ?? 'Chưa phân loại'}</dd></div>
+              {defectDetail.data.severity && <div><dt>Mức độ</dt><dd>{statusLabel(defectDetail.data.severity)}</dd></div>}
+              {defectDetail.data.status && <div><dt>Trạng thái</dt><dd>{statusLabel(defectDetail.data.status)}</dd></div>}
+              {(defectDetail.data.roadSectionName || defectDetail.data.segmentCode) && (
+                <div><dt>Đoạn / Phân đoạn</dt><dd>{[defectDetail.data.roadSectionName, defectDetail.data.segmentCode].filter(Boolean).join(' · ')}</dd></div>
+              )}
+              {typeof defectDetail.data.chainageMeters === 'number' && (
+                <div><dt>Lý trình</dt><dd>{formatDistance(defectDetail.data.chainageMeters)}</dd></div>
+              )}
+              {defectDetail.data.description && <div className="full"><dt>Mô tả</dt><dd>{defectDetail.data.description}</dd></div>}
+            </dl>}
+          </div>}
+        </section>}
         <ResourceState state={reports} loading="Đang tải các phản ánh…"/>
         {reports.error && <button className="secondary recordLink" type="button" onClick={reload}>Tải lại hồ sơ</button>}
         {reports.data?.length === 0 && <EmptyState title="Chưa có phản ánh trong hồ sơ này."/>}
@@ -278,12 +336,35 @@ function CaseDetail({id, project}: {id:string; project:string}) {
         </article>)}
       </div>
       <div className="stack caseRouting">
-        {selectedGps && <section className="recordCard stack caseMapCard" aria-label="Bản đồ vị trí ảnh và tim tuyến">
-          <h2>Bản đồ vị trí ảnh &amp; tim tuyến</h2>
-          <p className="recordFacts">GPS ảnh: {selectedGps[1].toFixed(6)}, {selectedGps[0].toFixed(6)}</p>
+        {hasMapContent && <section className="recordCard stack caseMapCard" aria-label="Bản đồ vị trí ảnh và mạng tuyến công ty">
+          <div className="caseMapHeader">
+            <h2>Bản đồ vị trí &amp; mạng tuyến công ty</h2>
+            {companySegments.length > 0 && (
+              <button
+                type="button"
+                className="secondary caseMapToggle"
+                aria-pressed={showCompanyMap}
+                onClick={() => setShowCompanyMap(v => !v)}
+              >
+                <Layers size={14} aria-hidden="true"/>
+                <span>Mạng tuyến công ty ({companySegments.length})</span>
+              </button>
+            )}
+          </div>
+          <p className="recordFacts">
+            {selectedGps
+              ? `GPS ảnh: ${selectedGps[1].toFixed(6)}, ${selectedGps[0].toFixed(6)}`
+              : 'Chọn một ảnh bên trái để ghim tọa độ GPS lên bản đồ.'}
+            {companyMap.data && companySegments.length === 0 ? ' · Chưa có dữ liệu tuyến công ty từ máy chủ.' : ''}
+          </p>
           <div className="caseMapViewport">
             <Suspense fallback={<p className="recordFacts">Đang tải bản đồ…</p>}>
-              <RouteMap project={project} line={routeGeom.data?.line} position={selectedGps}/>
+              <RouteMap
+                project={project}
+                line={routeGeom.data?.line}
+                segments={showCompanyMap ? companySegments : []}
+                position={selectedGps}
+              />
             </Suspense>
           </div>
         </section>}
@@ -335,7 +416,7 @@ function CaseDetail({id, project}: {id:string; project:string}) {
           onStale={reload} onSaved={(updated, rows, message)=>{setRecord(updated);setHistory(rows);setNotice(message);}}/>
           : <LockHint compact
               title="Gán dự án & Điều phối phản ánh đang khóa"
-              reason="Phiên hiện tại đang ở chế độ chỉ đọc nên không thể thực hiện triage hoặc yêu cầu bổ sung vị trí."
+              reason="Phiên hiện tại đang ở chế độ chỉ đọc nên không thể thực hiện triage hoặc ghi nhận quyết định định tuyến."
               solution="Chạy môi trường cho phép ghi (không dùng --read-only) để điều phối phản ánh chưa gán dự án."
             />)}
         <section className="recordCard stack caseHistory" aria-labelledby="case-history-title">
@@ -405,11 +486,15 @@ function CasePhoto({title, photo, path, active, choose}: {title:string; photo:Ph
 
 type CaseCommand = {
   action:'triage' | 'routing-decisions';
+  outcome?: 'NEEDS_LOCATION_EVIDENCE' | 'OUTSIDE_COMPANY_SCOPE';
   version:string;
   body:string;
   method?:string;
 };
-type CaseAction = {kind:'triage'} | {kind:'routing-decisions'; evaluation:RoutingCandidates};
+type CaseAction =
+  | {kind:'triage'}
+  | {kind:'routing-decisions'; outcome:'NEEDS_LOCATION_EVIDENCE' | 'OUTSIDE_COMPANY_SCOPE'; evaluation:RoutingCandidates};
+
 function CaseActions({record, project, root, candidates, onStale, onSaved}: {
   record:CaseRecord; project:string; root:string; candidates?:RoutingCandidates; onStale:()=>void;
   onSaved:(updated:CaseRecord, rows:RoutingDecision[], message:string)=>void;
@@ -427,7 +512,12 @@ function CaseActions({record, project, root, candidates, onStale, onSaved}: {
         ? updated.projectId === project && updated.verificationMethod === input.method
         : 'decision' in receipt && rows.some(row => row.decisionId === receipt.decision.decisionId);
       if (updated.id !== record.id || !verified) throw Error('Chưa đọc được kết quả điều phối của hồ sơ.');
-      return {updated,rows,message:triage ? 'Đã gán hồ sơ cho dự án đang chọn.' : 'Đã đọc lại quyết định bổ sung vị trí.'};
+      const message = triage
+        ? 'Đã gán hồ sơ cho dự án đang chọn.'
+        : input.outcome === 'OUTSIDE_COMPANY_SCOPE'
+          ? 'Đã ghi nhận hồ sơ nằm ngoài phạm vi công ty.'
+          : 'Đã ghi nhận yêu cầu bổ sung vị trí hoặc ảnh.';
+      return {updated,rows,message};
     },
     ({updated,rows,message}) => {setChoosing(undefined);onSaved(updated,rows,message);},
   );
@@ -444,19 +534,46 @@ function CaseActions({record, project, root, candidates, onStale, onSaved}: {
       void command.execute({action:choosing.kind, version:record.version, method, body:JSON.stringify({projectId:project,verificationMethod:method,reason})});
     } else {
       const {source,evaluationVersion} = choosing.evaluation;
-      void command.execute({action:choosing.kind,version:source.caseVersion,body:JSON.stringify({
-        outcome:'NEEDS_LOCATION_EVIDENCE',reason,reportId:source.reportId,evidenceId:source.evidenceId,routingEvaluationVersion:evaluationVersion,
-      })});
+      const payload: Record<string, unknown> = {
+        outcome: choosing.outcome,
+        reason,
+        reportId: source.reportId,
+        evidenceId: source.evidenceId,
+        routingEvaluationVersion: evaluationVersion,
+      };
+      if (choosing.outcome === 'OUTSIDE_COMPANY_SCOPE') {
+        payload.verifiedAgainstCompanySources = true;
+      }
+      void command.execute({
+        action: choosing.kind,
+        outcome: choosing.outcome,
+        version: source.caseVersion,
+        body: JSON.stringify(payload),
+      });
     }
   }
   return <section className="recordCard stack caseCommands">
     <h2>Điều phối hồ sơ</h2>
     {!choosing && <div className="recordActions">
       <button className="primary" type="button" onClick={()=>setChoosing({kind:'triage'})}>Gán vào dự án đang chọn</button>
-      {candidates && <button className="secondary" type="button" onClick={()=>setChoosing({kind:'routing-decisions',evaluation:candidates})}>Ghi nhận cần bổ sung vị trí</button>}
+      {candidates && <>
+        <button className="secondary" type="button" onClick={()=>setChoosing({kind:'routing-decisions', outcome:'NEEDS_LOCATION_EVIDENCE', evaluation:candidates})}>
+          Cần bổ sung vị trí
+        </button>
+        <button className="secondary" type="button" onClick={()=>setChoosing({kind:'routing-decisions', outcome:'OUTSIDE_COMPANY_SCOPE', evaluation:candidates})}>
+          Ngoài phạm vi công ty
+        </button>
+      </>}
     </div>}
+    {!choosing && !candidates && <p className="recordFacts">Chọn một ảnh hoặc phản ánh bên trái để mở 2 quyết định định tuyến (Cần bổ sung vị trí / Ngoài phạm vi công ty).</p>}
     {choosing && <form className="stack" onSubmit={save}>
-      <h3>{choosing.kind === 'triage' ? 'Gán vào dự án đang chọn' : 'Ghi nhận cần bổ sung vị trí'}</h3>
+      <h3>
+        {choosing.kind === 'triage'
+          ? 'Gán vào dự án đang chọn'
+          : choosing.outcome === 'OUTSIDE_COMPANY_SCOPE'
+            ? 'Ghi nhận ngoài phạm vi công ty'
+            : 'Ghi nhận cần bổ sung vị trí'}
+      </h3>
       <fieldset disabled={locked}>
         {choosing.kind === 'triage' && <label><span>Cách xác minh</span>
           <select name="method" required defaultValue=""><option value="" disabled>Chọn cách xác minh</option>
@@ -467,6 +584,12 @@ function CaseActions({record, project, root, candidates, onStale, onSaved}: {
           <span>Phản ánh <ShortId value={choosing.evaluation.source.reportId} label="mã phản ánh của quyết định" compact/></span>
           {choosing.evaluation.source.evidenceId && <span>Ảnh <ShortId value={choosing.evaluation.source.evidenceId} label="mã ảnh của quyết định" compact/></span>}
         </p>}
+        {choosing.kind === 'routing-decisions' && choosing.outcome === 'OUTSIDE_COMPANY_SCOPE' && (
+          <label className="caseConfirmCheck">
+            <input type="checkbox" name="verifiedSources" required/>
+            <span>Tôi xác nhận đã đối chiếu tọa độ phản ánh với bản đồ mạng tuyến công ty và hồ sơ phạm vi liên quan.</span>
+          </label>
+        )}
         <label>Lý do<textarea name="reason" maxLength={choosing.kind === 'triage' ? 1000 : 2000} required rows={3}/></label>
       </fieldset>
       {status.error && <p role="alert">{status.error}</p>}

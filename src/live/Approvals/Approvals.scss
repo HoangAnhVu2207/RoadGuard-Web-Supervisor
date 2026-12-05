@@ -175,6 +175,80 @@
   gap: 12px;
 }
 
+.approvalsBatchBar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff7ed;
+  border: 1px solid rgba(194, 65, 12, 0.22);
+}
+
+.approvalsBatchCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #44403c;
+  cursor: pointer;
+  white-space: nowrap;
+  input[type='checkbox'] {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.approvalsItemCheck {
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+}
+
+.approvalsItemCard.isSelected {
+  border-color: rgba(194, 65, 12, 0.45);
+  background: #fffaf3;
+}
+
+.approvalsBatchReport {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #faf8f4;
+  border: 1px solid rgba(28, 25, 23, 0.12);
+}
+
+.approvalsBatchReportHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.approvalsBatchList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid rgba(28, 25, 23, 0.08);
+  }
+}
+
 .approvalsItemCard {
   padding: 14px 16px;
   border-radius: 12px;
@@ -324,7 +398,8 @@
   }
   .transferStats,
   .approvalsFormRow,
-  .approvalsInlineAction {
+  .approvalsInlineAction,
+  .approvalsBatchBar {
     grid-template-columns: 1fr;
   }
 }

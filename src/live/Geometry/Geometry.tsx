@@ -1,6 +1,6 @@
-import {lazy,Suspense,useRef,useState,type CSSProperties} from 'react';
-import {ChevronRight, MapPin, RefreshCw, Route, Search} from 'lucide-react';
-import {geometry,decideRoute,segmentColors,segmentSet,validArea,validLine,type Segment} from './geometry.api';
+import {lazy,Suspense,useMemo,useRef,useState,type CSSProperties} from 'react';
+import {ChevronRight, Eye, MapPin, RefreshCw, Route, Search} from 'lucide-react';
+import {geometry,decideRoute,loadPavementLayouts,previewRouteDraft,segmentColors,segmentSet,validArea,validLine,type RoutePreviewResult,type Segment} from './geometry.api';
 import {useResource} from '../core/resource';
 import {EmptyState,LoadingState,ResourceState} from '../shared/ResourceState/ResourceState';
 import {ReadOnlyBanner,ShortId,StatusPill} from '../shared/RecordMeta/RecordMeta';
@@ -26,6 +26,8 @@ export function Geometry({project}:{project:string}){
  const [refresh,setRefresh]=useState(0),[selected,setSelected]=useState(''),[chosenSet,setChosenSet]=useState('');
  const [segQuery,setSegQuery]=useState('');
  const [reason,setReason]=useState(''),[date,setDate]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const [previewResult,setPreviewResult]=useState<RoutePreviewResult|null>(null);
+ const [previewBusy,setPreviewBusy]=useState(false);
  const command=useRef<{signature:string;key:string}>(undefined);
  const state=useResource(project+'/'+refresh,signal=>geometry(project,signal)),data=state.data;
  const routePath=data?.routePath;
@@ -35,6 +37,17 @@ export function Geometry({project}:{project:string}){
  const result=useResource(project+'/'+(routeVersionId??'none')+'/'+(setId??'none')+'/'+refresh,
    signal=>routePath&&setId&&routeVersionId&&roadSectionId
      ?segmentSet(project,roadSectionId,routeVersionId,routePath,setId,signal):Promise.resolve(null));
+ const pavement=useResource(project+'/pavement/'+(setId??'none')+'/'+refresh,
+   signal=>routePath&&setId?loadPavementLayouts(project,routePath,setId,signal):Promise.resolve([]));
+ const pavementGeoJson=useMemo(()=>{
+   const features:unknown[]=[];
+   for(const layout of pavement.data??[]){
+     if(Array.isArray(layout.slabsGeoJson?.features)) features.push(...layout.slabsGeoJson.features);
+     if(Array.isArray(layout.jointsGeoJson?.features)) features.push(...layout.jointsGeoJson.features);
+     if(Array.isArray(layout.geoJson?.features)) features.push(...layout.geoJson.features);
+   }
+   return features.length?{type:'FeatureCollection' as const,features}:undefined;
+ },[pavement.data]);
  const segments=result.data?.segments??noSegments;
  const current=segments.find(s=>s.id===selected);
  const totalLengthMeters = segments.reduce((sum, s) => {
@@ -44,6 +57,17 @@ export function Geometry({project}:{project:string}){
  const filteredSegments = segQuery.trim()
    ? segments.filter(s => `đoạn ${s.sequence} ${station(s.startStationMeters)} ${station(s.endStationMeters)}`.toLowerCase().includes(segQuery.trim().toLowerCase()))
    : segments;
+
+ async function runPreview(){
+   if(!data||previewBusy)return;
+   setPreviewBusy(true);setNotice('');
+   try {
+     const res=await previewRouteDraft(project,data.submission.draftId,data.draft.version,reason.trim(),date,data.submission.roadSectionId);
+     setPreviewResult(res);
+     setNotice('Đã tạo bản xem trước quyết định.');
+   } catch(e) {setNotice(errorText(e));}
+   finally {setPreviewBusy(false);}
+ }
 
  async function decide(action:'confirm'|'reject'){
    if(!data||busy)return;
@@ -93,7 +117,7 @@ export function Geometry({project}:{project:string}){
      <div className="routeReviewGrid" data-route-version={routeVersionId} data-segment-set={setId}>
       <article className="panel routePanel stack">
        <h3><MapPin size={17} aria-hidden="true"/>{routePath?'Bản đồ tuyến đã xác nhận':'Bản đồ tim tuyến đang trình'}</h3>
-       {canDraw?<Suspense fallback={<LoadingState label="Đang tải bản đồ…"/>}><RouteMap project={project} line={mapLine} segments={segments} widthProfile={widthProfile} selected={current?.id??''} onSelect={setSelected}/></Suspense>
+       {canDraw?<Suspense fallback={<LoadingState label="Đang tải bản đồ…"/>}><RouteMap project={project} line={mapLine} segments={segments} widthProfile={widthProfile} pavementGeoJson={pavementGeoJson} selected={current?.id??''} onSelect={setSelected}/></Suspense>
         :checkingPackage
           ? <ResourceState state={result} loading="Đang tải vị trí các đoạn…"/>
           : <EmptyState title={geometryWarning??(sampleOnly?'Tuyến đang dùng hình học minh họa.':'Chưa có tọa độ WGS84.')}>
@@ -146,8 +170,20 @@ export function Geometry({project}:{project:string}){
        <h2>Quyết định bản trình</h2>
        <label>Ngày hiệu lực<input type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
        <label>Lý do quyết định<input value={reason} onChange={event=>setReason(event.target.value)}/></label>
-       <div className="actions"><button className="primary" disabled={busy||!date||!reason.trim()||!data.readiness?.ready} onClick={()=>void decide('confirm')}>Xác nhận tim tuyến</button>
-         <button className="secondary" disabled={busy||!reason.trim()} onClick={()=>void decide('reject')}>Trả lại quản lý dự án</button></div>
+       {previewResult&&<div className="routePreviewBox">
+         <strong>Bản xem trước quyết định</strong>
+         {previewResult.summary&&<p>{previewResult.summary}</p>}
+         {previewResult.effectiveFrom&&<p>Hiệu lực dự kiến: {previewResult.effectiveFrom}</p>}
+         {previewResult.warnings?.map(w=><p key={w}>{reasonLabel(w)}</p>)}
+         {previewResult.errors?.map(e=><p key={e}>{reasonLabel(e)}</p>)}
+       </div>}
+       <div className="actions">
+         <button className="secondary" type="button" disabled={previewBusy||busy} onClick={()=>void runPreview()}>
+           <Eye size={15} aria-hidden="true"/>{previewBusy?'Đang xem trước…':'Xem trước quyết định'}
+         </button>
+         <button className="primary" disabled={busy||!date||!reason.trim()||!data.readiness?.ready} onClick={()=>void decide('confirm')}>Xác nhận tim tuyến</button>
+         <button className="secondary" disabled={busy||!reason.trim()} onClick={()=>void decide('reject')}>Trả lại quản lý dự án</button>
+       </div>
      </div>}
    </>}
  </section>;

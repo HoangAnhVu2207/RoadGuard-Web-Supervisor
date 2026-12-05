@@ -27,6 +27,9 @@ export async function session(renew=true):Promise<User>{
 export async function changeOwnPassword(currentPassword:string, newPassword:string) {
   await writeJson('/auth/change-password', 'POST', JSON.stringify({currentPassword, newPassword}), crypto.randomUUID());
 }
+export async function requestPasswordRecovery(email:string) {
+  await writeJson('/auth/password-recovery-requests', 'POST', JSON.stringify({email}), crypto.randomUUID());
+}
 export async function login(email:string,password:string){
   const headers = {
     'X-CSRF-TOKEN': await csrf(),

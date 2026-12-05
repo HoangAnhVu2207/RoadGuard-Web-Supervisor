@@ -34,9 +34,9 @@ export function Lifecycle({project}: {project:string}) {
   const [notice,setNotice] = useState('');
   const data = updated ?? state.data;
   const steps = data ? [
-    {num: 1, title: 'Hoàn thành thi công', icon: HardHat, status: statusLabel(data.constructionCompletion), tone: lifecycleTone(data.constructionCompletion), sub: ''},
-    {num: 2, title: 'Bảo hành', icon: ShieldCheck, status: data.warrantyRecorded ? 'Đã ghi thời hạn' : 'Chưa ghi thời hạn', tone: lifecycleTone(undefined, data.warrantyRecorded), sub: ''},
-    {num: 3, title: 'Tiếp nhận phản ánh', icon: ClipboardList, status: data.acceptsNewReports ? 'Đang tiếp nhận' : 'Ngừng tiếp nhận', tone: lifecycleTone(undefined, data.acceptsNewReports), sub: ''},
+    {num: 1, title: 'Hoàn thành thi công', icon: HardHat, status: statusLabel(data.constructionCompletion), tone: lifecycleTone(data.constructionCompletion), sub: data.constructionCompletion?.toUpperCase() === 'CONFIRMED' ? 'Đã xác nhận hoàn thành thi công' : 'Chờ PM trình khai báo & Supervisor xác nhận'},
+    {num: 2, title: 'Bảo hành', icon: ShieldCheck, status: data.warrantyRecorded ? 'Đã ghi thời hạn' : 'Chưa ghi thời hạn', tone: lifecycleTone(undefined, data.warrantyRecorded), sub: data.warrantyRecorded ? 'Đã có hồ sơ căn cứ bảo hành' : 'Ghi nhận thời hạn tại Hồ sơ dự án'},
+    {num: 3, title: 'Tiếp nhận phản ánh', icon: ClipboardList, status: data.acceptsNewReports ? 'Đang tiếp nhận' : 'Ngừng tiếp nhận', tone: lifecycleTone(undefined, data.acceptsNewReports), sub: data.acceptsNewReports ? 'Cho phép điều phối phản ánh vào dự án' : 'Đã ngừng nhận phản ánh mới'},
     {num: 4, title: 'Đóng vận hành', icon: ListChecks, status: statusLabel(data.operationalClosure), tone: lifecycleTone(data.operationalClosure), sub: `${statusLabel(data.operationalClosureEligibility)} để đóng vận hành`},
   ] : [];
 

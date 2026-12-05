@@ -4,10 +4,16 @@ const repair = `${project}/repair-packages/${guid}/items/${guid}`;
 const route = (method, path) => [method, new RegExp(`^/api/v1/${path}$`, 'i')];
 const post = path => route('POST', path);
 
-const sessionWrite = post('auth/web/(login|logout|renew)');
+const sessionWrites = [
+  post('auth/web/(login|logout|renew)'),
+  post('auth/password-recovery-requests'),
+];
 const writes = {
   createProject: [post('projects(/handover-upload-intents)?'), post(`uploads/${guid}/(part-urls|complete)`)],
-  decideRoadGeometry: [post(`${project}/road-geometry-drafts/${guid}/(confirm|reject)`)],
+  decideRoadGeometry: [
+    post(`${project}/road-geometry-drafts/${guid}/(preview|confirm|reject)`),
+    post(`${project}/road-sections/${guid}/geometry-drafts/${guid}/(preview|confirm|reject)`),
+  ],
   approveRepair: [post(`${repair}/approve`)],
   confirmRepair: [post(`${repair}/final-confirmation`)],
   correctRepair: [post(`${repair}/corrections`)],
@@ -29,12 +35,16 @@ const writes = {
     post(`${project}/retention/evaluations`),
     post('retention/holds'),
     post(`retention/holds/${guid}/release`),
+    post(`${project}/defect-statistics`),
   ],
   managePersonnel: [
     route('PATCH', `users/${guid}`),
+    route('PUT', `users/${guid}/organization`),
+    route('PATCH', `users/${guid}/phone-number`),
     post(`users/${guid}/password-reset`),
     post('invitations'),
     route('PUT', 'profile'),
+    route('PATCH', 'me/phone-number'),
   ],
   changeOwnPassword: [post('auth/change-password')],
   retryAnalysis: [post(`processing-jobs/${guid}/retry`)],
@@ -67,6 +77,6 @@ export function supervisorPreviewConfig(environment, demo = false, readOnly = fa
 
 export function allowsWrite(capabilities, method, path) {
   const matches = ([allowedMethod, pattern]) => method === allowedMethod && pattern.test(path);
-  return matches(sessionWrite) || Object.entries(writes).some(([name, routes]) =>
+  return sessionWrites.some(matches) || Object.entries(writes).some(([name, routes]) =>
     capabilities[name] && routes.some(matches));
 }

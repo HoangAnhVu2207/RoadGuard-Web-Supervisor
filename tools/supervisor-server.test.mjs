@@ -11,6 +11,7 @@ const api = '/api/v1';
 const auth = `${api}/auth/web`;
 const project = `${api}/projects/${id}`;
 const geometry = `${project}/road-geometry-drafts/${id}`;
+const sectionGeometry = `${project}/road-sections/${id}/geometry-drafts/${id}`;
 const repair = `${project}/repair-packages/${id}/items/${id}`;
 const upload = `${api}/uploads/${id}`;
 
@@ -19,8 +20,12 @@ const workflowWrites = [
   ['POST', `${api}/projects/handover-upload-intents`],
   ['POST', `${upload}/part-urls`],
   ['POST', `${upload}/complete`],
+  ['POST', `${geometry}/preview`],
   ['POST', `${geometry}/confirm`],
   ['POST', `${geometry}/reject`],
+  ['POST', `${sectionGeometry}/preview`],
+  ['POST', `${sectionGeometry}/confirm`],
+  ['POST', `${sectionGeometry}/reject`],
   ['POST', `${repair}/approve`],
   ['POST', `${repair}/final-confirmation`],
 ];
@@ -33,9 +38,12 @@ const dockerWrites = [
   ['POST', `${api}/cases/${id}/triage`],
   ['POST', `${api}/cases/${id}/routing-decisions`],
   ['PATCH', `${api}/users/${id}`],
+  ['PUT', `${api}/users/${id}/organization`],
+  ['PATCH', `${api}/users/${id}/phone-number`],
   ['POST', `${api}/users/${id}/password-reset`],
   ['POST', `${api}/invitations`],
   ['PUT', `${api}/profile`],
+  ['PATCH', `${api}/me/phone-number`],
   ['PUT', project],
   ['PUT', `${project}/locality`],
   ['PUT', `${project}/primary-project-manager`],
@@ -56,6 +64,7 @@ const dockerWrites = [
   ['POST', `${project}/retention/evaluations`],
   ['POST', `${api}/retention/holds`],
   ['POST', `${api}/retention/holds/${id}/release`],
+  ['POST', `${project}/defect-statistics`],
   ['POST', `${api}/auth/change-password`],
   ['POST', `${api}/processing-jobs/${id}/retry`],
   ['POST', `${api}/files/${id}/preview/retry`],
@@ -152,10 +161,10 @@ for (const [environment, demo, readOnly, enabled] of [
     assert.equal(read.status, 204);
     assert.equal(calls.at(-1).path, `${api}/projects?limit=2`);
 
-    for (const action of ['login', 'renew', 'logout']) {
-      const response = await fetch(`${origin}${auth}/${action}`, {method: 'POST', headers: {Origin: origin}});
-      assert.equal(response.status, 204, action);
-      assert.equal(calls.at(-1).path, `${auth}/${action}`);
+    for (const path of [`${auth}/login`, `${auth}/renew`, `${auth}/logout`, `${api}/auth/password-recovery-requests`]) {
+      const response = await fetch(`${origin}${path}`, {method: 'POST', headers: {Origin: origin}});
+      assert.equal(response.status, 204, path);
+      assert.equal(calls.at(-1).path, path);
     }
 
     for (const routes of [workflowWrites, dockerWrites]) {

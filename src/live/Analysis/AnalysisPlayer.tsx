@@ -1,5 +1,5 @@
-import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
-import {Crosshair} from 'lucide-react';
+import {useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {Camera, Crosshair} from 'lucide-react';
 import gsap from 'gsap';
 import {useGSAP} from '@gsap/react';
 import './AnalysisPlayer.scss';
@@ -14,6 +14,14 @@ export function validBox(box?:BoundingBox):box is BoundingBox {
     && box.x+box.width<=1.000001 && box.y+box.height<=1.000001;
 }
 
+export type OverlayDetection={
+  detectionId:string;
+  timestampMs:number;
+  boundingBox?:BoundingBox;
+  label:string;
+  confidence?:number;
+  active?:boolean;
+};
 type DetectionFrame={detectionId:string;timestampMs:number;boundingBox?:BoundingBox};
 export type ScrubberMarker={id:string;timestampMs:number;confidence?:number;label:string;active:boolean};
 
@@ -24,19 +32,22 @@ function fmtClock(ms:number) {
 }
 
 export function AnalysisPlayer({
-  src, detection, label, onError,
-  showOverlay = true, playbackRate = 1, pauseAtDetection = false,
-  markers, onSelectMarker, extraControls,
+  src, detection, detections, label, onError,
+  showOverlay = true, showLabels = true, playbackRate = 1, pauseAtDetection = false,
+  markers, onSelectMarker, onTimeUpdateMs, extraControls,
 }:{
   src:string;
   detection?:DetectionFrame|null;
+  detections?:OverlayDetection[];
   label?:string;
   onError:()=>void;
   showOverlay?:boolean;
+  showLabels?:boolean;
   playbackRate?:number;
   pauseAtDetection?:boolean;
   markers?:ScrubberMarker[];
   onSelectMarker?:(id:string)=>void;
+  onTimeUpdateMs?:(ms:number)=>void;
   extraControls?:ReactNode;
 }){
   const video=useRef<HTMLVideoElement>(null);
@@ -46,8 +57,10 @@ export function AnalysisPlayer({
   const [origin,setOrigin]=useState<number>();
   const [durationMs,setDurationMs]=useState(0);
   const [currentMs,setCurrentMs]=useState(0);
-  const [pausedFrame,setPausedFrame]=useState<{mediaTime:number;currentTime:number}>();
+  const [isPlaying,setIsPlaying]=useState(false);
+  const [presentedMs,setPresentedMs]=useState<number>();
   const [fit,setFit]=useState<{width:number;height:number}>();
+  const [snapshotStatus,setSnapshotStatus]=useState('');
   const timestampMs=detection?.timestampMs;
   const hasTimestamp=timestampMs!==undefined&&Number.isSafeInteger(timestampMs)&&timestampMs>=0;
 
@@ -60,22 +73,28 @@ export function AnalysisPlayer({
       const scale=Math.min(rect.width/videoWidth,rect.height/videoHeight);
       setFit({width:videoWidth*scale,height:videoHeight*scale});
     }
+    function syncTime(mediaTime?:number){
+      const base = origin ?? 0;
+      const rawSec = mediaTime !== undefined ? mediaTime : element.currentTime;
+      const ms = Math.max(0, Math.round((rawSec - base) * 1000));
+      setCurrentMs(Math.max(0, Math.round(element.currentTime * 1000)));
+      if(element.readyState>=2) setPresentedMs(ms);
+      setIsPlaying(!element.paused && !element.ended);
+      onTimeUpdateMs?.(ms);
+    }
     function loaded(){
       if(!element.seeking && element.paused) setOrigin(time=>time??element.currentTime);
       if(Number.isFinite(element.duration) && element.duration > 0) setDurationMs(Math.round(element.duration * 1000));
       resize();
-      sync();
+      syncTime(presentation.current);
     }
     function sync(){
-      const mediaTime=presentation.current;
-      setCurrentMs(Math.max(0, Math.round(element.currentTime * 1000)));
-      setPausedFrame(element.paused&&!element.seeking&&element.readyState>=2&&mediaTime!==undefined
-        ?{mediaTime,currentTime:element.currentTime}:undefined);
+      syncTime(presentation.current);
     }
     let callback=0;
     function observeFrame(_:number,{mediaTime}:VideoFrameCallbackMetadata){
       presentation.current=mediaTime;
-      if(element.paused)sync();
+      syncTime(mediaTime);
       callback=element.requestVideoFrameCallback(observeFrame);
     }
     const observer=new ResizeObserver(resize);
@@ -95,7 +114,7 @@ export function AnalysisPlayer({
       element.removeEventListener('durationchange',loaded);
       element.removeEventListener('resize',resize);
     };
-  },[]);
+  },[origin, onTimeUpdateMs]);
 
   useEffect(()=>{
     if(video.current) video.current.playbackRate = playbackRate;
@@ -125,30 +144,138 @@ export function AnalysisPlayer({
     seek();
   },[origin,detection?.detectionId,timestampMs]);
 
-  const box=detection?.boundingBox;
-  const inFrame=origin!==undefined&&pausedFrame!==undefined&&timestampMs!==undefined
-    && Math.round((pausedFrame.mediaTime-origin)*1000)===timestampMs
-    && Math.abs((pausedFrame.currentTime-origin)*1000-timestampMs)<2;
-  const showBox=showOverlay&&inFrame&&fit&&validBox(box);
-  useGSAP(()=>{
-    if(showBox&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-      gsap.from('.analysisPlayerBox',{opacity:.3,duration:.15,ease:'power1.out'});
+  // Gom toàn bộ detections có boundingBox hợp lệ theo mốc thời gian (giống FE_Drone_Web MissionViewport)
+  const validDetections = useMemo(() => {
+    const items: OverlayDetection[] = [];
+    if (detections && detections.length > 0) {
+      for (const d of detections) {
+        if (validBox(d.boundingBox) && Number.isFinite(d.timestampMs)) items.push(d);
+      }
     }
-  },{scope:stage,dependencies:[showBox,detection?.detectionId],revertOnUpdate:true});
+    if (detection && validBox(detection.boundingBox) && Number.isFinite(detection.timestampMs)) {
+      const exists = items.some(d => d.detectionId === detection.detectionId);
+      if (!exists) {
+        items.push({
+          detectionId: detection.detectionId,
+          timestampMs: detection.timestampMs,
+          boundingBox: detection.boundingBox,
+          label: label ?? 'Phát hiện AI',
+          active: true,
+        });
+      }
+    }
+    return items;
+  }, [detections, detection, label]);
+
+  // Chọn các bounding box cần vẽ ngay tại khung hình hiện tại (cả lúc đang phát lẫn lúc đang dừng)
+  const activeBoxes = useMemo(() => {
+    if (!showOverlay || !fit || presentedMs === undefined || !validDetections.length) return [];
+    const windowMs = isPlaying ? 350 : 120;
+    const matched = validDetections.filter(d => Math.abs(d.timestampMs - presentedMs) <= windowMs);
+    if (matched.length > 0) return matched;
+    // Khi dừng đúng tại detection đang chọn (sai số seek nhỏ)
+    if (!isPlaying && detection && validBox(detection.boundingBox) && timestampMs !== undefined && Math.abs(presentedMs - timestampMs) <= 250) {
+      return [{
+        detectionId: detection.detectionId,
+        timestampMs,
+        boundingBox: detection.boundingBox,
+        label: label ?? 'Phát hiện AI',
+        active: true,
+      }];
+    }
+    return [];
+  }, [showOverlay, fit, presentedMs, validDetections, isPlaying, detection, timestampMs, label]);
+
+  const showBox = activeBoxes.length > 0;
+  const activeKey = activeBoxes.map(b => b.detectionId).join(',');
+
+  useGSAP(()=>{
+    if(showBox&&!isPlaying&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      gsap.from('.analysisPlayerBox',{opacity:.45,duration:.14,ease:'power1.out'});
+    }
+  },{scope:stage,dependencies:[showBox,activeKey,isPlaying],revertOnUpdate:true});
+
+  function captureSnapshot() {
+    const element = video.current;
+    if (!element || !element.videoWidth || !element.videoHeight) return;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = element.videoWidth;
+      canvas.height = element.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(element, 0, 0, canvas.width, canvas.height);
+      if (showOverlay && activeBoxes.length > 0) {
+        for (const item of activeBoxes) {
+          const b = item.boundingBox!;
+          const x = b.x * canvas.width;
+          const y = b.y * canvas.height;
+          const w = b.width * canvas.width;
+          const h = b.height * canvas.height;
+          ctx.lineWidth = Math.max(2, Math.round(canvas.width / 480));
+          ctx.strokeStyle = item.active ? '#ffdc55' : '#f97316';
+          ctx.strokeRect(x, y, w, h);
+          if (showLabels && item.label) {
+            const fontSize = Math.max(14, Math.round(canvas.width / 72));
+            ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+            const textW = ctx.measureText(item.label).width;
+            const padX = 8;
+            const boxH = fontSize + 10;
+            const lx = Math.min(x, canvas.width - textW - padX * 2 - 4);
+            const ly = y > boxH + 4 ? y - boxH - 2 : y + 4;
+            ctx.fillStyle = item.active ? '#ffdc55' : '#f97316';
+            ctx.fillRect(Math.max(2, lx), ly, textW + padX * 2, boxH);
+            ctx.fillStyle = item.active ? '#2f230c' : '#ffffff';
+            ctx.fillText(item.label, Math.max(2, lx) + padX, ly + fontSize + 2);
+          }
+        }
+      }
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `roadguard-frame-${fmtClock(currentMs).replace(':', '-')}.png`;
+      a.click();
+      setSnapshotStatus('Đã lưu ảnh khung hình PNG.');
+      window.setTimeout(() => setSnapshotStatus(''), 2500);
+    } catch {
+      setSnapshotStatus('Không thể chụp ảnh do hạn chế nguồn video.');
+      window.setTimeout(() => setSnapshotStatus(''), 3000);
+    }
+  }
 
   const maxMs = durationMs || Math.max(1, ...(markers?.map(m => m.timestampMs) ?? [1]));
 
   return <>
     <div className="analysisPlayerStage" ref={stage}>
-      <video ref={video} aria-label="Video khảo sát" controls playsInline preload="auto" src={src} onError={onError}/>
-      {showBox&&<div className="analysisPlayerPicture" style={fit}>
+      <video ref={video} aria-label="Video khảo sát" controls playsInline preload="auto" crossOrigin="use-credentials" src={src} onError={onError}/>
+      {showBox && fit && <div className="analysisPlayerPicture" style={fit}>
         <svg className="analysisPlayerBox" aria-hidden="true" data-testid="video-detection-box"
           width="100%" height="100%" viewBox="0 0 1 1" preserveAspectRatio="none">
-          <rect x={box.x} y={box.y} width={box.width} height={box.height} vectorEffect="non-scaling-stroke"/>
+          {activeBoxes.map(item => {
+            const b = item.boundingBox!;
+            return <rect key={item.detectionId} x={b.x} y={b.y} width={b.width} height={b.height}
+              className={item.active ? 'isPrimary' : 'isSecondary'}
+              vectorEffect="non-scaling-stroke"/>;
+          })}
         </svg>
-        {label&&<span className="analysisPlayerLabel" aria-hidden="true" data-testid="video-detection-label"
-          data-side={box.y < .26 && box.x < .5 ? 'right' : 'left'}>
-          {label}
+        {showLabels && activeBoxes.map(item => {
+          const b = item.boundingBox!;
+          const isRightEdge = b.x + b.width > 0.72 || b.x > 0.65;
+          const isTopEdge = b.y < 0.1;
+          return <span key={item.detectionId}
+            className={'analysisPlayerBoxTag' + (item.active ? ' isPrimary' : ' isSecondary') + (isRightEdge ? ' isRightEdge' : '') + (isTopEdge ? ' isTopEdge' : '')}
+            data-testid={item.active ? 'video-detection-label' : undefined}
+            style={{
+              left: isRightEdge ? undefined : `${b.x * 100}%`,
+              right: isRightEdge ? `${Math.max(0, (1 - (b.x + b.width)) * 100)}%` : undefined,
+              top: `${b.y * 100}%`,
+            }}
+            onClick={() => onSelectMarker?.(item.detectionId)}>
+            {item.label}
+          </span>;
+        })}
+        {activeBoxes.length > 0 && <span className="analysisPlayerLiveBadge" aria-hidden="true">
+          {activeBoxes.length} lỗi trên khung hình · {fmtClock(presentedMs ?? currentMs)}
         </span>}
       </div>}
     </div>
@@ -182,6 +309,11 @@ export function AnalysisPlayer({
         disabled={origin===undefined||!hasTimestamp} onClick={seek}>
         <Crosshair size={15} aria-hidden="true"/>Về khung hình lỗi
       </button>
+      <button type="button" className="secondary analysisPlayerSeek"
+        disabled={!fit} onClick={captureSnapshot} title="Chụp khung hình hiện tại kèm lớp phát hiện AI (PNG)">
+        <Camera size={15} aria-hidden="true"/>Chụp khung hình
+      </button>
+      {snapshotStatus && <span className="analysisSnapshotStatus" role="status">{snapshotStatus}</span>}
       {extraControls}
     </div>
   </>;

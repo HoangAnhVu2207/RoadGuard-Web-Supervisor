@@ -38,6 +38,24 @@ type SegmentSet={id:string;routeVersionId:string;status:string;version:string};
 type PublishedSegments=SegmentSet&{segments:Segment[]};
 type RouteGeometry={projectId:string;roadSectionId:string;routeVersionId:string;wgs84Centerline?:Line;widthProfile?:WidthProfile[]|null;sampleOnly?:boolean};
 type SegmentDetails={segments:Segment[];route?:RouteGeometry;warning?:string};
+export type PavementLayoutSummary={
+ id:string;
+ name?:string;
+ status?:string;
+ slabCount?:number;
+ jointCount?:number;
+ slabsGeoJson?:{type:'FeatureCollection';features:unknown[]};
+ jointsGeoJson?:{type:'FeatureCollection';features:unknown[]};
+ geoJson?:{type:'FeatureCollection';features:unknown[]};
+};
+export type RoutePreviewResult={
+ ready?:boolean;
+ warnings?:string[];
+ errors?:string[];
+ effectiveFrom?:string;
+ summary?:string;
+ routeVersionNumber?:number;
+};
 const packageMismatch='Gói hình học không khớp tuyến và bộ đoạn đã chọn.';
 
 function matchesRoute(route:RouteGeometry|undefined,project:string,roadSectionId:string,routeVersionId:string){
@@ -56,10 +74,24 @@ export async function geometry(project:string,signal:AbortSignal){
  catch(e){if(e instanceof ApiError&&e.status===404)return null;throw e;}
  if(!submission?.draftId)return null;
  if(submission.projectId!==project) throw Error('Bản trình tim tuyến không thuộc dự án đã chọn.');
- const draftPath=base+'/road-geometry-drafts/'+submission.draftId;
- const draft=await request<Draft>(draftPath,{signal});
+ const projectDraftPath=base+'/road-geometry-drafts/'+submission.draftId;
+ const sectionDraftPath=submission.roadSectionId
+   ? base+'/road-sections/'+submission.roadSectionId+'/geometry-drafts/'+submission.draftId
+   : undefined;
+ let draft:Draft;
+ let draftPath=projectDraftPath;
+ try {
+   draft=await request<Draft>(projectDraftPath,{signal});
+ } catch(e) {
+   if (sectionDraftPath && e instanceof ApiError && e.status===404) {
+     draftPath=sectionDraftPath;
+     draft=await request<Draft>(sectionDraftPath,{signal});
+   } else {
+     throw e;
+   }
+ }
  if(draft.projectId!==project||draft.id!==submission.draftId) throw Error('Bản trình tim tuyến không khớp dự án đã chọn.');
- const readiness=draft.readiness ?? (draft.status==='SUBMITTED' ? await request<Readiness>(draftPath+'/readiness',{signal}) : undefined);
+ const readiness=draft.readiness ?? (draft.status==='SUBMITTED' ? await request<Readiness>(projectDraftPath+'/readiness',{signal}) : undefined);
  let line:Line|undefined;
  let widthProfile:WidthProfile[]=[];
  let sampleOnly=readiness?.sampleOnly===true;
@@ -84,7 +116,7 @@ export async function geometry(project:string,signal:AbortSignal){
  } else if (draft.sourceCrs===4326 && !sampleOnly && Array.isArray(draft.editedCoordinates)){
    line={type:'LineString',coordinates:draft.editedCoordinates.map(point=>[point.x,point.y])};
  }
- return {draft,submission,sets,line,readiness,routePath,widthProfile,sampleOnly,routeWarning};
+ return {draft,draftPath,submission,sets,line,readiness,routePath,widthProfile,sampleOnly,routeWarning};
 }
 export async function segmentSet(project:string,roadSectionId:string,routeVersionId:string,routePath:string,id:string,signal:AbortSignal):Promise<SegmentDetails>{
  const query=new URLSearchParams({routeVersionId,segmentSetId:id});
@@ -103,6 +135,40 @@ export async function segmentSet(project:string,roadSectionId:string,routeVersio
  const fallback=await request<PublishedSegments>(routePath+'/segment-sets/'+id,{signal});
  if(!matchesSet(fallback,routeVersionId,id)) throw Error('Bộ đoạn không khớp phiên bản tuyến đã chọn.');
  return {segments:fallback.segments,warning};
+}
+export async function loadPavementLayouts(project:string,routePath:string,segmentSetId:string,signal:AbortSignal):Promise<PavementLayoutSummary[]>{
+ try{
+   const res=await request<{items?:PavementLayoutSummary[]}|PavementLayoutSummary[]>(
+     routePath+'/segment-sets/'+segmentSetId+'/pavement-layouts',{signal});
+   const items=Array.isArray(res)?res:(res?.items??[]);
+   if(!items.length) return [];
+   return await Promise.all(items.slice(0,4).map(async item=>{
+     if(item.slabsGeoJson||item.jointsGeoJson||item.geoJson) return item;
+     try {
+       return await request<PavementLayoutSummary>('/projects/'+project+'/pavement-layouts/'+item.id,{signal});
+     } catch {
+       return item;
+     }
+   }));
+ }catch{
+   return [];
+ }
+}
+export async function previewRouteDraft(project:string,draft:string,version:string,reason:string,date:string,roadSectionId?:string):Promise<RoutePreviewResult>{
+ const {requestToken}=await request<{requestToken:string}>('/auth/web/csrf');
+ const headers={'Content-Type':'application/json','X-CSRF-TOKEN':requestToken,'If-Match':version.startsWith('"')?version:'"'+version+'"'};
+ const body=JSON.stringify({expectedCurrentVersionId:null,effectiveFrom:date?date+'T00:00:00+07:00':undefined,reason:reason||undefined});
+ const path=roadSectionId
+   ?'/projects/'+project+'/road-sections/'+roadSectionId+'/geometry-drafts/'+draft+'/preview'
+   :'/projects/'+project+'/road-geometry-drafts/'+draft+'/preview';
+ try{
+   return await request<RoutePreviewResult>(path,{method:'POST',headers,body});
+ }catch(error){
+   if(roadSectionId&&error instanceof ApiError&&error.status===404){
+     return request<RoutePreviewResult>('/projects/'+project+'/road-geometry-drafts/'+draft+'/preview',{method:'POST',headers,body});
+   }
+   throw error;
+ }
 }
 export async function decideRoute(project:string,draft:string,version:string,action:'confirm'|'reject',reason:string,date:string,key:string){
  const {requestToken}=await request<{requestToken:string}>('/auth/web/csrf');

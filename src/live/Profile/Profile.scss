@@ -1,0 +1,46 @@
+.supProfileGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.supProfileCard {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  label {
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+}
+.supProfileCardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    font-size: 15.5px;
+  }
+}
+.supProfileEmail {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  strong { color: var(--ink); }
+}
+.supProfileNotice {
+  margin: 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+@media (max-width: 900px) {
+  .supProfileGrid { grid-template-columns: 1fr; }
+}

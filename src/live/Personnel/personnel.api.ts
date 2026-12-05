@@ -1,4 +1,4 @@
-import {pages, request} from '../core/http';
+import {pages, request, writeJson} from '../core/http';
 import {statusLabel} from '../core/labels';
 
 export type Person = {
@@ -9,6 +9,7 @@ export type Contact = {
   membershipId:string; userId:string; email?:string; phoneNumber?:string; phoneNumberConfirmed:boolean; organization?:string;
 };
 export type Account = {id:string; displayName:string; role:string; version:string};
+export type UserOrganization = {userId?:string; organization?:string | null; version?:string};
 export type Profile = {
   userId:string; username:string; displayName:string; email:string | null; roleCode:string; status:string; rowVersion:string;
 };
@@ -25,6 +26,31 @@ export const staffAccount = async (id:string, signal?:AbortSignal) => {
   if (row.id !== id) throw Error('Tài khoản trả về không khớp mã nhân sự đã chọn.');
   return row;
 };
+export async function staffOrganization(id:string, signal?:AbortSignal): Promise<UserOrganization | null> {
+  try {
+    return await request<UserOrganization>(accountPath(id) + '/organization', {signal});
+  } catch {
+    return null;
+  }
+}
+export function saveUserOrganization(id:string, organization:string, reason:string, key:string, version?:string) {
+  return writeJson<UserOrganization>(
+    accountPath(id) + '/organization',
+    'PUT',
+    JSON.stringify({organization, reason}),
+    key,
+    version,
+  );
+}
+export function saveUserPhoneNumber(id:string, phoneNumber:string, reason:string, key:string, version?:string) {
+  return writeJson<{phoneNumber?:string}>(
+    accountPath(id) + '/phone-number',
+    'PATCH',
+    JSON.stringify({phoneNumber, reason}),
+    key,
+    version,
+  );
+}
 export async function staffEntry(id:string) {
   const rows = await directory('/users',AbortSignal.timeout(20_000));
   const match = rows.find(row=>row.userId === id);

@@ -9,6 +9,7 @@ import {LockHint} from '../shared/LockHint/LockHint';
 import {statusLabel} from '../core/labels';
 import {ReportPager} from './ReportDetails';
 import {exportStatus,guid,number,reportReason,type Page} from './reporting.api';
+import {DefectStatisticsForm} from './DefectStatisticsForm';
 
 type CatalogEntry = {code:string; name:string; description?:string; isActive:boolean; version:string};
 type CatalogInput = {code:string; name:string; description:string; isActive:boolean; reason:string; version?:string};
@@ -74,6 +75,7 @@ function StatisticsView({project}: {project:string}) {
       </dl>
       {data.missingReasons.length>0 && <p className="recordFacts">{data.missingReasons.map(reportReason).join(' · ')}</p>}
     </>}
+    <DefectStatisticsForm project={project} onSaved={() => state.retry()}/>
   </div>;
 }
 

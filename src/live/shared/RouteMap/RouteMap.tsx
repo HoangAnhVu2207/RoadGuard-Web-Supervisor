@@ -2,7 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import {Compass, Eye, RotateCw} from 'lucide-react';
+import {Compass, Eye, Layers, RotateCw} from 'lucide-react';
 import './RouteMap.scss';
 import {validArea, validLine, segmentColors, type Line, type Position, type Segment, type WidthProfile} from '../../Geometry/geometry.api';
 import {segmentRing} from '../../core/segmentRing';
@@ -125,11 +125,53 @@ function fit(map: maplibregl.Map, points: Position[], duration = reducedMotion()
   }
 }
 
+function haversineMeters(a: Position, b: Position): number {
+  const R = 6_371_000;
+  const r = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * r;
+  const dLng = (b[0] - a[0]) * r;
+  const s1 = Math.sin(dLat / 2);
+  const s2 = Math.sin(dLng / 2);
+  const h = s1 * s1 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * s2 * s2;
+  return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+}
+
+/** Ước lượng lý trình (m) gần nhất của con trỏ chuột chiếu lên tim tuyến. */
+function projectStationMeters(point: Position, lineCoords: Position[], baseStationMeters = 0): number | null {
+  if (lineCoords.length < 2) return null;
+  let acc = 0;
+  let bestDist = Infinity;
+  let bestStation = 0;
+  for (let i = 0; i < lineCoords.length - 1; i++) {
+    const a = lineCoords[i];
+    const b = lineCoords[i + 1];
+    const segLen = haversineMeters(a, b);
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const denom = dx * dx + dy * dy;
+    const t = denom > 1e-18 ? Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / denom)) : 0;
+    const proj: Position = [a[0] + t * dx, a[1] + t * dy];
+    const d = haversineMeters(point, proj);
+    if (d < bestDist) {
+      bestDist = d;
+      bestStation = acc + t * segLen;
+    }
+    acc += segLen;
+  }
+  return bestDist <= 1200 ? Math.round(baseStationMeters + bestStation) : null;
+}
+
+function fmtKmStation(meters: number): string {
+  const r = Math.round(Math.abs(meters));
+  return `${meters < 0 ? '−' : ''}Km ${Math.floor(r / 1000)}+${String(r % 1000).padStart(3, '0')}`;
+}
+
 function buildMergedStyle(
   vectorStyle: maplibregl.StyleSpecification | null,
   centerlines: Line[],
   features: SegmentFeature[],
   basemap: 'vector' | 'satellite',
+  pavementGeoJson?: {type: 'FeatureCollection'; features: unknown[]},
 ): maplibregl.StyleSpecification {
   const baseSources = vectorStyle?.sources ?? {};
   const baseLayers = (vectorStyle?.layers ?? [
@@ -146,6 +188,9 @@ function buildMergedStyle(
     },
     route: {
       type: 'geojson',
+      maxzoom: 24,
+      tolerance: 0,
+      buffer: 128,
       data: {
         type: 'FeatureCollection',
         features: centerlines.map(geometry => ({type: 'Feature', properties: {}, geometry})),
@@ -153,7 +198,17 @@ function buildMergedStyle(
     },
     segments: {
       type: 'geojson',
+      maxzoom: 24,
+      tolerance: 0,
+      buffer: 128,
       data: {type: 'FeatureCollection', features},
+    },
+    pavement: {
+      type: 'geojson',
+      maxzoom: 24,
+      tolerance: 0,
+      buffer: 128,
+      data: (pavementGeoJson ?? {type: 'FeatureCollection', features: []}) as maplibregl.GeoJSONSourceSpecification['data'],
     },
     'surface-frames': {
       type: 'geojson',
@@ -173,25 +228,55 @@ function buildMergedStyle(
       layout: {visibility: basemap === 'satellite' ? 'visible' : 'none'},
     },
     {
+      id: 'segments-surface-fill',
+      type: 'fill',
+      source: 'segments',
+      filter: ['==', ['geometry-type'], 'Polygon'],
+      paint: {'fill-color': ['get', 'color'], 'fill-opacity': 0.18},
+    },
+    {
+      id: 'selected-surface-fill',
+      type: 'fill',
+      source: 'segments',
+      filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'segmentId'], noSelection]],
+      paint: {'fill-color': '#c2410c', 'fill-opacity': 0.32},
+    },
+    {
+      id: 'pavement-slabs',
+      type: 'fill',
+      source: 'pavement',
+      filter: ['==', ['geometry-type'], 'Polygon'],
+      layout: {visibility: 'none'},
+      paint: {'fill-color': '#64748b', 'fill-opacity': 0.22, 'fill-outline-color': '#334155'},
+    },
+    {
+      id: 'pavement-joints',
+      type: 'line',
+      source: 'pavement',
+      filter: ['==', ['geometry-type'], 'LineString'],
+      layout: {visibility: 'none'},
+      paint: {'line-color': '#1e293b', 'line-width': 1.2, 'line-opacity': 0.75},
+    },
+    {id: 'segment-halo', type: 'line', source: 'segments', paint: {'line-color': '#0f172a', 'line-width': 3.2, 'line-opacity': 0.55}},
+    {id: 'segments', type: 'line', source: 'segments', paint: {'line-color': ['get', 'color'], 'line-width': 2.2}},
+    {
       id: 'route-halo',
       type: 'line',
       source: 'route',
-      paint: {'line-color': '#fffaf4', 'line-width': features.length ? 3 : 6, 'line-opacity': 0.85},
+      paint: {'line-color': '#0f172a', 'line-width': features.length ? 4.5 : 6.5, 'line-opacity': 0.72},
     },
     {
       id: 'route',
       type: 'line',
       source: 'route',
       paint: {
-        'line-color': '#9a3412',
-        'line-width': features.length ? 1.5 : 3.5,
-        'line-opacity': features.length ? 0.5 : 1,
-        ...(features.length ? {'line-dasharray': [3, 3]} : {}),
+        'line-color': '#c9a227',
+        'line-width': features.length ? 2.2 : 3.2,
+        'line-opacity': 0.96,
+        'line-dasharray': [3, 2.5],
       },
     },
     {id: 'route-hit', type: 'line', source: 'route', paint: {'line-opacity': 0, 'line-width': 20}},
-    {id: 'segment-halo', type: 'line', source: 'segments', paint: {'line-color': '#fffaf4', 'line-width': 4.5}},
-    {id: 'segments', type: 'line', source: 'segments', paint: {'line-color': ['get', 'color'], 'line-width': 2.2}},
     {
       id: 'selected',
       type: 'line',
@@ -245,7 +330,7 @@ function buildMergedStyle(
 
 export default function RouteMap({
   line, segments = emptySegments, widthProfile = emptyWidthProfile, selected = noSelection, onSelect, position,
-  project, surfaceFrames,
+  project, surfaceFrames, pavementGeoJson,
 }: {
   line?: Line;
   segments?: Segment[];
@@ -255,6 +340,7 @@ export default function RouteMap({
   position?: Position;
   project?: string;
   surfaceFrames?: SurfaceFrame[];
+  pavementGeoJson?: {type: 'FeatureCollection'; features: unknown[]};
 }) {
   const element = useRef<HTMLDivElement>(null);
   const activeMap = useRef<maplibregl.Map | null>(null);
@@ -266,10 +352,12 @@ export default function RouteMap({
   const [failed, setFailed] = useState(false);
   const [tileError, setTileError] = useState(false);
   const [basemap, setBasemap] = useState<'vector' | 'satellite'>('vector');
+  const [showPavement, setShowPavement] = useState(false);
+  const [cursorReadout, setCursorReadout] = useState<{lat: number; lng: number; station: number | null} | null>(null);
   const [view180, setView180] = useState(false);
   const [baseBearing, setBaseBearing] = useState(0);
-  const [angleOffset, setAngleOffset] = useState(0); // [-90, +90] => tổng cung quan sát 180°
-  const [pitch, setPitch] = useState(60);
+  const [angleOffset, setAngleOffset] = useState(0); // [-90, +90] => tổng cung quan sát 180° từ trên xuống 90°
+  const [pitch, setPitch] = useState(0);
   const [loadedFrames, setLoadedFrames] = useState<SurfaceFrame[]>([]);
   const [fallbackVideoHref, setFallbackVideoHref] = useState<string | undefined>();
   const [framesLoading, setFramesLoading] = useState(false);
@@ -305,7 +393,7 @@ export default function RouteMap({
   ], [road, features]);
   const outlineCount = features.filter(feature => feature.properties.outline !== 'none').length;
 
-  /** Kích hoạt góc nhìn 180° dọc theo tuyến/đoạn đường (nghiêng 3D + giới hạn xoay ±90°). */
+  /** Kích hoạt góc nhìn 180° từ trên nhìn xuống (nadir 90°, pitch = 0) dọc theo tuyến/đoạn đường. */
   const enter180View = useCallback((points: Position[], focusCenter?: Position) => {
     const map = activeMap.current;
     if (!map || points.length < 2) return;
@@ -313,7 +401,7 @@ export default function RouteMap({
     const center = focusCenter ?? centerOf(points);
     setBaseBearing(heading);
     setAngleOffset(0);
-    setPitch(60);
+    setPitch(0);
     setView180(true);
     baseBearingRef.current = heading;
     view180Ref.current = true;
@@ -321,8 +409,8 @@ export default function RouteMap({
     map.touchZoomRotate.enableRotation();
     map.easeTo({
       center,
-      zoom: Math.max(map.getZoom(), 17.2),
-      pitch: 60,
+      zoom: Math.max(map.getZoom(), 17.5),
+      pitch: 0,
       bearing: heading,
       duration: reducedMotion() ? 0 : 420,
     });
@@ -371,7 +459,7 @@ export default function RouteMap({
             'AttributionControl.ToggleAttribution': 'Hiện nguồn bản đồ',
             'AttributionControl.MapFeedback': 'Góp ý về bản đồ',
           },
-          style: buildMergedStyle(vectorStyle, centerlines, features, 'vector'),
+          style: buildMergedStyle(vectorStyle, centerlines, features, 'vector', pavementGeoJson),
         });
         activeMap.current = map;
         map.scrollZoom.disable();
@@ -464,6 +552,15 @@ export default function RouteMap({
         });
         map.on('mouseenter', interactionLayers, () => { mapCanvas.style.cursor = 'pointer'; });
         map.on('mouseleave', interactionLayers, () => { mapCanvas.style.cursor = ''; });
+
+        const baseStation = segments.reduce((min, s) =>
+          s.startStationMeters != null && s.startStationMeters < min ? s.startStationMeters : min, Infinity);
+        const primaryLine = centerlines[0]?.coordinates ?? [];
+        map.on('mousemove', event => {
+          const st = projectStationMeters([event.lngLat.lng, event.lngLat.lat], primaryLine, Number.isFinite(baseStation) ? baseStation : 0);
+          setCursorReadout({lat: event.lngLat.lat, lng: event.lngLat.lng, station: st});
+        });
+        map.on('mouseout', () => setCursorReadout(null));
       } catch {
         setFailed(true);
       }
@@ -481,6 +578,9 @@ export default function RouteMap({
     const map = activeMap.current;
     if (!ready || !map) return;
     for (const layer of selectedLayers) if (map.getLayer(layer)) map.setFilter(layer, selectionFilter(selected));
+    if (map.getLayer('selected-surface-fill')) {
+      map.setFilter('selected-surface-fill', ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'segmentId'], selected]]);
+    }
     const shape = features.find(feature => feature.properties.segmentId === selected)?.geometry;
     const selectedCoords = shape && shapePositions(shape);
     if (selectedCoords && selectedCoords.length > 1) {
@@ -505,6 +605,17 @@ export default function RouteMap({
       map.setLayoutProperty('satellite', 'visibility', basemap === 'satellite' ? 'visible' : 'none');
     }
   }, [ready, basemap]);
+
+  // Đồng bộ lớp Tấm & Khe bê tông (pavement-layouts)
+  useEffect(() => {
+    const map = activeMap.current;
+    if (!ready || !map) return;
+    const src = map.getSource('pavement') as maplibregl.GeoJSONSource | undefined;
+    if (src && pavementGeoJson) src.setData(pavementGeoJson as Parameters<maplibregl.GeoJSONSource['setData']>[0]);
+    const vis = showPavement && Boolean(pavementGeoJson?.features.length) ? 'visible' : 'none';
+    if (map.getLayer('pavement-slabs')) map.setLayoutProperty('pavement-slabs', 'visibility', vis);
+    if (map.getLayer('pavement-joints')) map.setLayoutProperty('pavement-joints', 'visibility', vis);
+  }, [ready, showPavement, pavementGeoJson]);
 
   // Tải ảnh bề mặt đường do AI cắt cho dự án khi bật chế độ 180° (hoặc khi có sẵn project)
   useEffect(() => {
@@ -617,59 +728,71 @@ export default function RouteMap({
   }
 
   return <div className="routeMap">
-    <div ref={element} className="routeDrawing" data-segment={selected} data-ready={ready}
-      data-view-mode={view180 ? '180' : '2d'}
-      data-bearing-offset={angleOffset}
-      data-centerline-count={centerlines.length} data-outline-count={outlineCount}
-      role="region" aria-label={isPositionMap ? 'Bản đồ vị trí thiết bị bay' : 'Bản đồ tim tuyến và đoạn đường'}/>
+    <div className="routeMapCanvasWrap">
+      <div ref={element} className="routeDrawing" data-segment={selected} data-ready={ready}
+        data-view-mode={view180 ? '180' : '2d'}
+        data-bearing-offset={angleOffset}
+        data-centerline-count={centerlines.length} data-outline-count={outlineCount}
+        role="region" aria-label={isPositionMap ? 'Bản đồ vị trí thiết bị bay' : 'Bản đồ tim tuyến và đoạn đường'}/>
 
-    {ready && !failed && <div className="routeMapControls">
-      {!isPositionMap && <button type="button" className="secondary routeMapReset" onClick={exit180View}>Toàn tuyến</button>}
-      {(coords.length > 1 || Boolean(project) || Boolean(surfaceFrames?.length)) && <button type="button"
-        className={'secondary routeMap180Btn' + (view180 ? ' isActive' : '')}
-        aria-pressed={view180} onClick={() => {
-          if (view180) { exit180View(); return; }
-          if (coords.length > 1) toggle180Mode();
-          else setView180(true);
-        }}>
-        <Eye size={14} aria-hidden="true"/>Góc nhìn 180°
-      </button>}
-      <div className="routeMapLayerSwitch" role="group" aria-label="Lớp nền bản đồ MapLibre">
-        <button type="button" aria-pressed={basemap === 'vector'} onClick={() => setBasemap('vector')}>MapLibre Vector</button>
-        <button type="button" aria-pressed={basemap === 'satellite'} onClick={() => setBasemap('satellite')}>Vệ tinh</button>
-      </div>
-    </div>}
-
-    {ready && !failed && view180 && !isPositionMap && <div className="routeMap180Hud" role="region" aria-label="Điều khiển góc nhìn 180 độ dọc tuyến">
-      <div className="routeMap180Top">
-        <span className="routeMap180Label">
-          <Compass size={14} aria-hidden="true"/>
-          Góc nhìn tuyến 180° · <strong>{angleOffset > 0 ? `+${angleOffset}°` : `${angleOffset}°`}</strong>
-        </span>
-        <div className="routeMap180Quick">
-          <button type="button" onClick={() => sweepAngle(-90)} aria-pressed={angleOffset === -90}>-90°</button>
-          <button type="button" onClick={() => sweepAngle(0)} aria-pressed={angleOffset === 0}>0° Dọc tuyến</button>
-          <button type="button" onClick={() => sweepAngle(90)} aria-pressed={angleOffset === 90}>+90°</button>
-          <button type="button" onClick={flipDirection} title="Đảo hướng nhìn sang đầu tuyến ngược lại">
-            <RotateCw size={12} aria-hidden="true"/>Đảo chiều
-          </button>
-          <button type="button" onClick={togglePitch}>{pitch > 10 ? '2D Phẳng' : 'Nghiêng 3D'}</button>
+      {ready && !failed && <div className="routeMapControls">
+        {!isPositionMap && <button type="button" className="secondary routeMapReset" onClick={exit180View}>Toàn tuyến</button>}
+        {(coords.length > 1 || Boolean(project) || Boolean(surfaceFrames?.length)) && <button type="button"
+          className={'secondary routeMap180Btn' + (view180 ? ' isActive' : '')}
+          aria-pressed={view180} onClick={() => {
+            if (view180) { exit180View(); return; }
+            if (coords.length > 1) toggle180Mode();
+            else setView180(true);
+          }}>
+          <Eye size={14} aria-hidden="true"/>Góc nhìn 180° (Trên xuống 90°)
+        </button>}
+        <div className="routeMapLayerSwitch" role="group" aria-label="Lớp nền bản đồ MapLibre">
+          <button type="button" aria-pressed={basemap === 'vector'} onClick={() => setBasemap('vector')}>MapLibre Vector</button>
+          <button type="button" aria-pressed={basemap === 'satellite'} onClick={() => setBasemap('satellite')}>Vệ tinh</button>
         </div>
-      </div>
-      <div className="routeMap180SliderRow">
-        <span>-90°</span>
-        <input
-          type="range"
-          min={-90}
-          max={90}
-          step={1}
-          value={angleOffset}
-          aria-label="Xoay góc nhìn 180 độ dọc tuyến"
-          onChange={e => sweepAngle(Number(e.target.value))}
-        />
-        <span>+90°</span>
-      </div>
-    </div>}
+        {Boolean(pavementGeoJson?.features.length) && <button type="button"
+          className={'secondary routeMap180Btn' + (showPavement ? ' isActive' : '')}
+          aria-pressed={showPavement} onClick={() => setShowPavement(v => !v)}>
+          <Layers size={14} aria-hidden="true"/>Tấm &amp; Khe bê tông
+        </button>}
+      </div>}
+
+      {ready && !failed && cursorReadout && <div className="routeMapCursor" aria-hidden="true">
+        <span>{cursorReadout.lat.toFixed(6)}, {cursorReadout.lng.toFixed(6)}</span>
+        {cursorReadout.station !== null && <strong>{fmtKmStation(cursorReadout.station)}</strong>}
+      </div>}
+
+      {ready && !failed && view180 && !isPositionMap && <div className="routeMap180Hud" role="region" aria-label="Điều khiển góc nhìn 180 độ từ trên xuống dọc tuyến">
+        <div className="routeMap180Top">
+          <span className="routeMap180Label">
+            <Compass size={14} aria-hidden="true"/>
+            Góc nhìn trên xuống 90° · Xoay 180°: <strong>{angleOffset > 0 ? `+${angleOffset}°` : `${angleOffset}°`}</strong>
+          </span>
+          <div className="routeMap180Quick">
+            <button type="button" onClick={() => sweepAngle(-90)} aria-pressed={angleOffset === -90}>-90°</button>
+            <button type="button" onClick={() => sweepAngle(0)} aria-pressed={angleOffset === 0}>0° Dọc tuyến</button>
+            <button type="button" onClick={() => sweepAngle(90)} aria-pressed={angleOffset === 90}>+90°</button>
+            <button type="button" onClick={flipDirection} title="Đảo hướng nhìn sang đầu tuyến ngược lại">
+              <RotateCw size={12} aria-hidden="true"/>Đảo chiều
+            </button>
+            <button type="button" onClick={togglePitch}>{pitch > 10 ? 'Trên xuống 90°' : 'Nghiêng 3D'}</button>
+          </div>
+        </div>
+        <div className="routeMap180SliderRow">
+          <span>-90°</span>
+          <input
+            type="range"
+            min={-90}
+            max={90}
+            step={1}
+            value={angleOffset}
+            aria-label="Xoay góc nhìn 180 độ dọc tuyến"
+            onChange={e => sweepAngle(Number(e.target.value))}
+          />
+          <span>+90°</span>
+        </div>
+      </div>}
+    </div>
 
     {ready && !failed && view180 && (Boolean(project) || Boolean(surfaceFrames)) && <RoadSurface180Viewer
       project={project}

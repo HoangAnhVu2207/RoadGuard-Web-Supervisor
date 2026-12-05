@@ -1,4 +1,5 @@
 const listRoots: Record<string,string> = {
+  dashboard:'dashboard', profile:'profile',
   approvals:'approvals', urgent:'urgent', duties:'urgent',
   survey:'surveys', surveys:'surveys', field:'', plan:'',
   ai:'ai', dataset:'ai', datasets:'ai', 'ai-models':'ai-models',
@@ -9,6 +10,8 @@ const listRoots: Record<string,string> = {
 };
 
 export function readRoute(path: string) {
+  if (!path || path === 'dashboard') return {projectId:'', kind:'dashboard'};
+  if (path === 'profile') return {projectId:'', kind:'profile'};
   if (path === 'projects/new' || path === '/create-project') return {projectId:'', kind:'create-project'};
   if (path === 'calendar' || path === 'schedule') return {projectId:'', kind:''};
   const [projectId, rawKind = '', id, tail, runId] = path.split('/');
@@ -27,4 +30,8 @@ export function readRoute(path: string) {
 }
 
 export const navSection = (kind: string) => listRoots[kind] ?? '';
-export const workspaceHref = (project: string, kind = '') => '#/'+project+(kind?'/'+kind:'');
+export const workspaceHref = (project: string, kind = '') => {
+  if (kind === 'dashboard') return '#/dashboard';
+  if (kind === 'profile') return '#/profile';
+  return '#/' + project + (kind ? '/' + kind : '');
+};

@@ -18,9 +18,26 @@ import '../shared/RecordMeta/Records.scss';
 export type NotificationMetadata = {
   eventCode:string|null; senderKind:string|null; projectId:string|null; taskId:string|null;
   taskProjectId:string|null; taskCode:string|null; datasetId:string|null; assessmentId:string|null;
+  safetyMeasureId?:string|null; measureId?:string|null;
+  repairPackageId?:string|null; repairItemId?:string|null;
+  weeklyDigestId?:string|null; digestId?:string|null;
 };
 type Notification = {id:string;message:string;read:boolean;occurredAt:string;version:string;metadata?:NotificationMetadata|null};
-type Scope = {classification:string;title?:string;sourceKind:string;sourceId:string;projectId?:string;taskProjectId?:string;taskId?:string;datasetId?:string;eventCode?:string};
+type Scope = {
+  classification:string; title?:string; sourceKind:string; sourceId:string;
+  projectId?:string; taskProjectId?:string; taskId?:string; datasetId?:string; eventCode?:string;
+  safetyMeasureId?:string; repairPackageId?:string; repairItemId?:string; weeklyDigestId?:string;
+};
+type SafetyMeasureDetail = {
+  id?:string; measureId?:string; status?:string; description?:string; summary?:string;
+  measureType?:string; dueAt?:string; implementedAt?:string; verifiedAt?:string; updatedAt?:string;
+};
+type WeeklyDigestDetail = {
+  id?:string; digestId?:string; weekLabel?:string; periodStart?:string; periodEnd?:string;
+  generatedAt?:string; summary?:string;
+  totalDefects?:number; openDefects?:number; completedRepairs?:number; pendingApprovals?:number;
+  highlights?:string[];
+};
 const clockLabels: Record<string,string> = {
   FastTrackExecution:'Thực hiện xử lý khẩn', DeviceHandover:'Bàn giao thiết bị', FinishedDataSync:'Đồng bộ minh chứng',
   ProjectManagerReview:'Quản lý dự án xem xét', SupervisorInitialApproval:'Giám sát viên duyệt phương án',
@@ -124,12 +141,30 @@ function NotificationDetails({id}: {id:string}) {
   const scope = useResource(path+'/scope',signal=>request<Scope>(path+'/scope',{signal}));
   const source = scope.data;
   const data = detail.data;
-  const sourceProject = source?.taskProjectId || source?.projectId;
+  const sourceProject = source?.taskProjectId || source?.projectId || data?.metadata?.taskProjectId || data?.metadata?.projectId;
   const isRepair = source?.sourceKind==='RepairWork' && guid(source.sourceId) && guid(sourceProject);
   const repair = useResource(isRepair ? sourceProject+'/'+source.sourceId : '',async signal=>{
     if (!isRepair) return undefined;
     return (await repairItems(sourceProject,signal)).find(({item})=>item.id===source.sourceId);
   });
+
+  const measureId = source?.safetyMeasureId || data?.metadata?.safetyMeasureId || data?.metadata?.measureId
+    || (source?.sourceKind === 'SafetyMeasure' ? source.sourceId : undefined);
+  const measurePack = source?.repairPackageId || data?.metadata?.repairPackageId || repair.data?.pack;
+  const measureItem = source?.repairItemId || data?.metadata?.repairItemId || repair.data?.item.id;
+  const safetyMeasurePath = guid(sourceProject) && guid(measurePack) && guid(measureItem) && guid(measureId)
+    ? `/projects/${sourceProject}/repair-packages/${measurePack}/items/${measureItem}/safety-measures/${measureId}`
+    : '';
+  const safetyMeasure = useResource(safetyMeasurePath, signal =>
+    safetyMeasurePath ? request<SafetyMeasureDetail>(safetyMeasurePath, {signal}) : Promise.resolve(null));
+
+  const digestId = source?.weeklyDigestId || data?.metadata?.weeklyDigestId || data?.metadata?.digestId
+    || (source?.sourceKind === 'WeeklyDigest' ? source.sourceId : undefined);
+  const weeklyDigestPath = guid(sourceProject) && guid(digestId)
+    ? `/projects/${sourceProject}/weekly-digests/${digestId}`
+    : '';
+  const weeklyDigest = useResource(weeklyDigestPath, signal =>
+    weeklyDigestPath ? request<WeeklyDigestDetail>(weeklyDigestPath, {signal}) : Promise.resolve(null));
   const destination = (()=>{
     if (!source || !guid(sourceProject)) return;
     if (guid(source.datasetId)) return {href:workspaceHref(sourceProject,'dataset/'+source.datasetId),label:'Xem video & phân tích AI',icon:Video};
@@ -175,6 +210,43 @@ function NotificationDetails({id}: {id:string}) {
       </div>
       {status && <p role="alert">{status}</p>}
     </article>}
+    {safetyMeasurePath && <section className="panel stack inboxLinkedPanel" aria-label="Chi tiết biện pháp an toàn tạm thời">
+      <h2>Biện pháp an toàn tạm thời</h2>
+      <ResourceState state={safetyMeasure} loading="Đang tải chi tiết biện pháp an toàn…"/>
+      {safetyMeasure.data && <>
+        <div className="recordFacts">
+          {safetyMeasure.data.status && <StatusPill tone={safetyMeasure.data.status === 'VERIFIED' ? 'ok' : 'wait'}>{safetyMeasure.data.status}</StatusPill>}
+          {safetyMeasure.data.measureType && <span>Loại: {safetyMeasure.data.measureType}</span>}
+          {safetyMeasure.data.dueAt && <span>Hạn: {formatDateTime(safetyMeasure.data.dueAt)}</span>}
+          {safetyMeasure.data.verifiedAt && <span>Xác minh: {formatDateTime(safetyMeasure.data.verifiedAt)}</span>}
+        </div>
+        {(safetyMeasure.data.description || safetyMeasure.data.summary) && <p>{safetyMeasure.data.description || safetyMeasure.data.summary}</p>}
+      </>}
+    </section>}
+    {weeklyDigestPath && <section className="panel stack inboxLinkedPanel" aria-label="Bản tóm tắt tuần">
+      <h2>Bản tóm tắt tuần {weeklyDigest.data?.weekLabel ? `· ${weeklyDigest.data.weekLabel}` : ''}</h2>
+      <ResourceState state={weeklyDigest} loading="Đang tải bản tóm tắt tuần…"/>
+      {weeklyDigest.data && <>
+        <div className="recordFacts">
+          {weeklyDigest.data.periodStart && weeklyDigest.data.periodEnd && (
+            <span>Kỳ: {formatDateTime(weeklyDigest.data.periodStart)} – {formatDateTime(weeklyDigest.data.periodEnd)}</span>
+          )}
+          {weeklyDigest.data.generatedAt && <span>Tổng hợp lúc {formatDateTime(weeklyDigest.data.generatedAt)}</span>}
+        </div>
+        {weeklyDigest.data.summary && <p>{weeklyDigest.data.summary}</p>}
+        <div className="inboxDigestStats">
+          {typeof weeklyDigest.data.totalDefects === 'number' && <div><span>Tổng khiếm khuyết</span><strong>{weeklyDigest.data.totalDefects}</strong></div>}
+          {typeof weeklyDigest.data.openDefects === 'number' && <div><span>Đang mở</span><strong>{weeklyDigest.data.openDefects}</strong></div>}
+          {typeof weeklyDigest.data.completedRepairs === 'number' && <div><span>Đã hoàn tất sửa chữa</span><strong>{weeklyDigest.data.completedRepairs}</strong></div>}
+          {typeof weeklyDigest.data.pendingApprovals === 'number' && <div><span>Chờ duyệt</span><strong>{weeklyDigest.data.pendingApprovals}</strong></div>}
+        </div>
+        {weeklyDigest.data.highlights && weeklyDigest.data.highlights.length > 0 && (
+          <ul className="inboxDigestList">
+            {weeklyDigest.data.highlights.map((item, idx) => <li key={idx}>{item}</li>)}
+          </ul>
+        )}
+      </>}
+    </section>}
     {isRepair && <ResourceState state={repair} loading="Đang mở hạng mục sửa chữa…"/>}
     {!detail.error && <ResourceState state={scope} loading="Đang tìm hồ sơ liên quan…"/>}
   </section>;

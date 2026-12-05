@@ -19,29 +19,88 @@
   inset: 0;
   object-fit: contain;
 }
-.analysisPlayerPicture { position: relative; pointer-events: none; }
-.analysisPlayerBox { position: absolute; inset: 0; overflow: visible; }
-.analysisPlayerBox rect { fill: none; stroke: #ffdc55; stroke-width: 1.5px; filter: drop-shadow(0 0 1px #39260e); }
+.analysisPlayerPicture {
+  position: relative;
+  pointer-events: none;
+  overflow: hidden;
+}
+.analysisPlayerBox {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.analysisPlayerBox rect {
+  fill: rgba(249, 115, 22, 0.08);
+  stroke: #f97316;
+  stroke-width: 1.8px;
+  filter: drop-shadow(0 0 2px rgba(20, 14, 8, 0.7));
+}
+.analysisPlayerBox rect.isPrimary {
+  fill: rgba(255, 220, 85, 0.12);
+  stroke: #ffdc55;
+  stroke-width: 2.2px;
+}
+.analysisPlayerBoxTag {
+  position: absolute;
+  transform: translateY(calc(-100% - 3px));
+  max-width: min(260px, 90%);
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+
+  &.isPrimary {
+    background: #ffdc55;
+    color: #2f230c;
+    z-index: 3;
+  }
+  &.isSecondary {
+    background: rgba(234, 88, 12, 0.92);
+    color: #ffffff;
+    z-index: 2;
+  }
+  &.isTopEdge {
+    transform: translateY(3px);
+  }
+}
+.analysisPlayerLiveBadge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(4px);
+  z-index: 4;
+}
 .analysisPlayerToolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.analysisPlayerSeek { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; font-size: 13px; }
-.analysisPlayerLabel {
-  position: absolute;
-  inset: 7px auto auto 7px;
-  max-width: calc(100% - 14px);
-  padding: 3px 7px;
-  background: #ffdc55;
-  color: #2f230c;
-  border-radius: 4px;
+.analysisPlayerSeek {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.analysisSnapshotStatus {
   font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-  &[data-side='right'] { inset-inline: auto 7px; }
+  color: var(--muted);
 }
 
 .analysisScrubber {

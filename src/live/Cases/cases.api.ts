@@ -1,3 +1,6 @@
+import {request} from '../core/http';
+import type {Position, Segment} from '../Geometry/geometry.api';
+
 export type CaseRecord = {
   id: string;
   projectId: string | null;
@@ -51,6 +54,91 @@ export type RoutingCandidates = {
     missingReasons: string[];
   }[];
 };
+
+export type DefectQuickView = {
+  id: string;
+  defectId?: string;
+  projectId?: string;
+  defectTypeCode?: string;
+  defectTypeName?: string;
+  type?: string;
+  severity?: string;
+  status?: string;
+  description?: string;
+  segmentCode?: string;
+  roadSectionName?: string;
+  chainageMeters?: number;
+  startChainageMeters?: number;
+  endChainageMeters?: number;
+  detectedAt?: string;
+  createdAt?: string;
+};
+
+export type CompanyRoadMapData = {
+  segments: Segment[];
+  totalRoutes: number;
+};
+
+function isPos(value: unknown): value is Position {
+  return Array.isArray(value) && value.length >= 2 && typeof value[0] === 'number' && typeof value[1] === 'number';
+}
+
+function extractLineCoords(raw: unknown): Position[] | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (obj.type === 'LineString' && Array.isArray(obj.coordinates) && obj.coordinates.length >= 2 && obj.coordinates.every(isPos)) {
+    return obj.coordinates;
+  }
+  if (obj.type === 'MultiLineString' && Array.isArray(obj.coordinates)) {
+    const flat = (obj.coordinates as unknown[]).flatMap(part => Array.isArray(part) ? part : []);
+    if (flat.length >= 2 && flat.every(isPos)) return flat;
+  }
+  if (obj.geometry) return extractLineCoords(obj.geometry);
+  if (obj.wgs84Centerline) return extractLineCoords(obj.wgs84Centerline);
+  if (obj.wgs84Geometry) return extractLineCoords(obj.wgs84Geometry);
+  if (obj.centerline) return extractLineCoords(obj.centerline);
+  return null;
+}
+
+export async function loadCompanyRoadMap(signal: AbortSignal): Promise<CompanyRoadMapData> {
+  try {
+    const raw = await request<unknown>('/company/road-map', {signal});
+    const list: unknown[] = Array.isArray(raw)
+      ? raw
+      : raw && typeof raw === 'object'
+        ? ((raw as Record<string, unknown>).features as unknown[]
+          ?? (raw as Record<string, unknown>).routes as unknown[]
+          ?? (raw as Record<string, unknown>).items as unknown[]
+          ?? (raw as Record<string, unknown>).roadSections as unknown[]
+          ?? [])
+        : [];
+    const segments: Segment[] = [];
+    list.forEach((entry, index) => {
+      const coords = extractLineCoords(entry);
+      if (!coords) return;
+      const obj = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+      const props = (obj.properties && typeof obj.properties === 'object' ? obj.properties : obj) as Record<string, unknown>;
+      const id = String(props.routeVersionId ?? props.roadSectionId ?? props.id ?? `company-route-${index}`);
+      segments.push({
+        id,
+        sequence: index + 1,
+        startStationMeters: null,
+        endStationMeters: null,
+        wgs84Geometry: {type: 'LineString', coordinates: coords},
+      });
+    });
+    return {segments, totalRoutes: segments.length};
+  } catch {
+    return {segments: [], totalRoutes: 0};
+  }
+}
+
+export function loadDefectDetail(projectId: string, defectId: string, signal: AbortSignal) {
+  return request<DefectQuickView>(
+    `/projects/${encodeURIComponent(projectId)}/defects/${encodeURIComponent(defectId)}`,
+    {signal},
+  );
+}
 
 export const unassigned = (row:CaseRecord) => row.projectId == null && row.status === 'UNASSIGNED';
 const reasons: Record<string,string> = {

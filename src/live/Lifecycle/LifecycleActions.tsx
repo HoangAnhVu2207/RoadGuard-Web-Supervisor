@@ -183,14 +183,38 @@ export function LifecycleActions({data,reload,onSaved}:{
           : selected==='renewed-handling-scope' ? closures.map(row=>({id:row.id,label:'Đóng ngày '+dateTime(row.recordedAtUtc)+' · '+short(row.id)})) : [];
   const files = selected==='construction-confirmations' ? declarationFiles(awaitingConstruction.find(row=>row.id===source)) : [];
 
+  const eligibleList = (Object.keys(titles) as BusinessCommand[]).filter(action => available[action]);
+  const counts: Partial<Record<BusinessCommand, number>> = {
+    'construction-confirmations': awaitingConstruction.length,
+    'defect-closures': eligibleDefects.length,
+    'obligation-transfers': obligations.length,
+    'obligation-transfer-acceptances': offers.length,
+    'renewed-handling-scope': closures.length,
+  };
+
   return <section className="panel stack lifecycleActions" aria-label="Thao tác vòng đời">
-    <h2>Thao tác vòng đời</h2>
-    <label>Thao tác<select value={selected ?? ''} disabled={command.status.busy || command.status.unresolved}
-      onChange={event=>{setSelected((event.target.value || undefined) as BusinessCommand|undefined);setSource('');command.reset();}}>
-      <option value="">Chọn thao tác</option>
-      {(Object.keys(titles) as BusinessCommand[]).filter(action=>available[action]).map(action=><option key={action} value={action}>{titles[action]}</option>)}
-    </select></label>
-    {selected && available[selected] && <form className="stack" key={selected} onSubmit={submit}>
+    <div className="lifecycleActionsHead">
+      <div>
+        <h2>Thao tác vòng đời khả dụng</h2>
+        <p className="sub">Chọn trực tiếp một thao tác đủ điều kiện bên dưới để ghi nhận quyết định kèm lý do.</p>
+      </div>
+      <span className="lifecycleEligibleBadge">{eligibleList.length} thao tác sẵn sàng</span>
+    </div>
+    <div className="lifecycleActionGrid" role="group" aria-label="Danh sách thao tác vòng đời">
+      {eligibleList.map(action => {
+        const active = selected === action;
+        const count = counts[action];
+        return <button key={action} type="button"
+          className={'lifecycleActionBtn' + (active ? ' isActive' : '')}
+          aria-pressed={active}
+          disabled={command.status.busy || command.status.unresolved}
+          onClick={() => { setSelected(active ? undefined : action); setSource(''); command.reset(); }}>
+          <span>{titles[action]}</span>
+          {count !== undefined && count > 0 && <small>{count} hồ sơ</small>}
+        </button>;
+      })}
+    </div>
+    {selected && available[selected] && <form className="stack lifecycleActionForm" key={selected} onSubmit={submit}>
       {sourceOptions.length>0 && <label>Hồ sơ làm căn cứ<select name="source" required value={source} onChange={event=>setSource(event.target.value)}>
         <option value="">Chọn hồ sơ</option>{sourceOptions.map(row=><option key={row.id} value={row.id}>{row.label}</option>)}
       </select></label>}

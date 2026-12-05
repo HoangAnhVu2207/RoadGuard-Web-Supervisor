@@ -83,6 +83,17 @@ export default function OfflineCoordination({project}: {project: string}) {
   const [selectedPkg, setSelectedPkg] = useState<PackageDetail | null>(null);
   const [selectedPkgId, setSelectedPkgId] = useState('');
 
+  // Prepare package form state
+  const [prepDeviceId, setPrepDeviceId] = useState('');
+  const [prepTaskIds, setPrepTaskIds] = useState('');
+  const [prepReason, setPrepReason] = useState('');
+
+  // Register offline artifact form state
+  const [artPackageId, setArtPackageId] = useState('');
+  const [artFileId, setArtFileId] = useState('');
+  const [artKind, setArtKind] = useState('EVIDENCE_PHOTO');
+  const [artChecksum, setArtChecksum] = useState('');
+
   const root = projectRoot(project) + '/offline';
   const grantsState = useResource(`offline-grants/${project}/${refresh}`, signal => pages<OfflineGrant>(root + '/grants', signal));
   const packagesState = useResource(`offline-packages/${project}/${refresh}`, signal => pages<OfflinePackage>(root + '/packages', signal));
@@ -164,6 +175,75 @@ export default function OfflineCoordination({project}: {project: string}) {
       setNotice(`Đã thu hồi quyền bàn giao #${grantId.slice(0, 4)}.`);
       setRevokeTarget('');
       setRevokeReason('');
+      setRefresh(v => v + 1);
+    } catch (err) {
+      setNotice(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function preparePackage(e: FormEvent) {
+    e.preventDefault();
+    if (!capabilities.manageOffline || busy) return;
+    const deviceRegId = prepDeviceId.trim();
+    const taskIds = prepTaskIds.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+    const reason = prepReason.trim();
+    if (!deviceRegId || !taskIds.length) {
+      setNotice('Vui lòng chọn thiết bị nhận gói và nhập ít nhất một mã nhiệm vụ.');
+      return;
+    }
+    setBusy(true);
+    setNotice('');
+    try {
+      await writeJson(
+        `${root}/packages/prepare`,
+        'POST',
+        JSON.stringify({
+          deviceRegistrationId: deviceRegId,
+          taskIds,
+          ...(reason ? {reason} : {}),
+        }),
+        crypto.randomUUID(),
+      );
+      setNotice('Đã gửi yêu cầu chuẩn bị gói dữ liệu ngoại tuyến thành công.');
+      setPrepTaskIds('');
+      setPrepReason('');
+      setRefresh(v => v + 1);
+    } catch (err) {
+      setNotice(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function registerArtifact(e: FormEvent) {
+    e.preventDefault();
+    if (!capabilities.manageOffline || busy) return;
+    const pkgId = artPackageId.trim();
+    const fileId = artFileId.trim();
+    const checksum = artChecksum.trim();
+    if (!pkgId || !fileId) {
+      setNotice('Vui lòng chọn gói dữ liệu và nhập mã tệp minh chứng ngoại tuyến.');
+      return;
+    }
+    setBusy(true);
+    setNotice('');
+    try {
+      await writeJson(
+        `${root}/artifacts`,
+        'POST',
+        JSON.stringify({
+          packageId: pkgId,
+          fileId,
+          kind: artKind,
+          ...(checksum ? {checksumSha256: checksum} : {}),
+        }),
+        crypto.randomUUID(),
+      );
+      setNotice('Đã đăng ký tệp minh chứng ngoại tuyến thành công.');
+      setArtFileId('');
+      setArtChecksum('');
       setRefresh(v => v + 1);
     } catch (err) {
       setNotice(errorText(err));
@@ -293,55 +373,122 @@ export default function OfflineCoordination({project}: {project: string}) {
       </section>
     </div>}
 
-    {tab === 'packages' && <section className="panel stack">
-      <h2>Gói dữ liệu ngoại tuyến</h2>
-      <LockHint compact
-        title="Quy trình xuất & chuẩn bị gói dữ liệu mã hóa (H5EncryptedPackage)"
-        reason="Gói dữ liệu ngoại tuyến yêu cầu phong bì mã hóa và chữ ký khóa riêng của thiết bị hiện trường đã đăng ký."
-        solution="Thiết bị di động của PM / Đội sửa chữa xuất gói đã ký lên hệ thống; Giám sát viên kiểm tra chi tiết từng mục thao tác tại đây và cấp quyền bàn giao ở tab Quyền bàn giao."
-      />
-      <ResourceState state={packagesState} loading="Đang tải danh sách gói ngoại tuyến…"/>
-      {packagesState.data && !packages.length && <EmptyState title="Chưa có gói dữ liệu ngoại tuyến nào.">
-        Các gói dữ liệu đồng bộ ngoại tuyến được xuất hoặc chuẩn bị trong dự án sẽ hiện tại đây.
-      </EmptyState>}
-      {packages.length > 0 && <div className="offlineTableWrap">
-        <table className="offlineTable">
-          <thead>
-            <tr>
-              <th>Mã gói</th>
-              <th>Nhân sự gốc</th>
-              <th>Thiết bị nguồn</th>
-              <th>Lô nguồn</th>
-              <th>Chi tiết</th>
-            </tr>
-          </thead>
-          <tbody>
-            {packages.map(p => <tr key={p.id}>
-              <td><ShortId value={p.id} label="mã gói" compact/></td>
-              <td><ShortId value={p.originalActorId} label="mã nhân sự" compact/></td>
-              <td><ShortId value={p.sourceDeviceRegistrationId} label="mã thiết bị nguồn" compact/></td>
-              <td><ShortId value={p.sourceBatchId} label="mã lô" compact/></td>
-              <td>
-                <button type="button" className="secondary" onClick={() => void inspectPackage(p.id)}>
-                  Kiểm tra gói
-                </button>
-              </td>
-            </tr>)}
-          </tbody>
-        </table>
-      </div>}
-      {selectedPkgId && <div className="offlineDetailBox">
-        <h3>Chi tiết gói #{selectedPkgId.slice(0, 8)}</h3>
-        {!selectedPkg ? <p>Đang đọc thông tin gói từ BE…</p> : <>
-          <p>Số mục thao tác trong gói: <b>{selectedPkg.items?.length ?? 0}</b></p>
-          {Boolean(selectedPkg.items?.length) && <ul>
-            {selectedPkg.items!.map(it => <li key={it.originId}>
-              <b>{it.kind}</b> · Nguồn <code>{it.originId.slice(0, 8)}</code> · Nhiệm vụ <code>{it.taskId.slice(0, 8)}</code>
-            </li>)}
-          </ul>}
-        </>}
-      </div>}
-    </section>}
+    {tab === 'packages' && <div className="stack">
+      <section className="panel stack offlineFormCard">
+        <h2><Package size={17} aria-hidden="true"/>Chuẩn bị gói dữ liệu ngoại tuyến</h2>
+        {!capabilities.manageOffline ? <LockHint compact
+          title="Chuẩn bị gói ngoại tuyến đang khóa"
+          reason="Phiên hiện tại đang ở chế độ chỉ đọc."
+          solution="Bật chế độ cho phép ghi để chuẩn bị gói ngoại tuyến hoặc đăng ký tệp minh chứng."
+        /> : activeDevices.length === 0 ? <LockHint compact
+          title="Chưa có thiết bị hiện trường đang hoạt động"
+          reason="Cần ít nhất một thiết bị ngoại tuyến đã đăng ký khóa để chuẩn bị gói dữ liệu."
+          solution="Thiết bị di động của PM hoặc Đội sửa chữa đăng ký khóa trên ứng dụng trước khi chuẩn bị gói."
+        /> : <form className="offlineGrantForm" onSubmit={preparePackage}>
+          <label>
+            <span>Thiết bị nhận gói</span>
+            <select value={prepDeviceId} onChange={e => setPrepDeviceId(e.target.value)} required>
+              <option value="">— Chọn thiết bị đang hoạt động —</option>
+              {activeDevices.map(d => <option key={d.id} value={d.id}>Thiết bị #{d.deviceId.slice(0, 8)} ({statusLabel(d.role)})</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Danh sách mã nhiệm vụ (cách nhau dấu phẩy)</span>
+            <input value={prepTaskIds} onChange={e => setPrepTaskIds(e.target.value)} required
+              placeholder="UUID nhiệm vụ 1, UUID nhiệm vụ 2…"/>
+          </label>
+          <label className="offlineReasonField">
+            <span>Ghi chú / Lý do (tùy chọn)</span>
+            <input value={prepReason} onChange={e => setPrepReason(e.target.value)}
+              placeholder="Ví dụ: Chuẩn bị gói khảo sát đoạn Km 12–18 mất sóng…"/>
+          </label>
+          <button type="submit" disabled={busy}>Chuẩn bị gói ngoại tuyến</button>
+        </form>}
+      </section>
+
+      <section className="panel stack offlineFormCard">
+        <h2>Đăng ký tệp minh chứng ngoại tuyến</h2>
+        {!capabilities.manageOffline ? <LockHint compact
+          title="Đăng ký tệp minh chứng ngoại tuyến đang khóa"
+          reason="Phiên hiện tại đang ở chế độ chỉ đọc."
+          solution="Bật chế độ cho phép ghi để đăng ký tệp minh chứng ngoại tuyến."
+        /> : packages.length === 0 ? <LockHint compact
+          title="Chưa có gói dữ liệu ngoại tuyến để gắn tệp"
+          reason="Dự án chưa có gói dữ liệu ngoại tuyến nào."
+          solution="Chuẩn bị hoặc chờ thiết bị hiện trường xuất gói ngoại tuyến trước khi đăng ký tệp minh chứng."
+        /> : <form className="offlineGrantForm" onSubmit={registerArtifact}>
+          <label>
+            <span>Gói dữ liệu ngoại tuyến</span>
+            <select value={artPackageId} onChange={e => setArtPackageId(e.target.value)} required>
+              <option value="">— Chọn gói dữ liệu —</option>
+              {packages.map(p => <option key={p.id} value={p.id}>Gói #{p.id.slice(0, 8)} (Lô #{p.sourceBatchId.slice(0, 4)})</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Mã tệp minh chứng (File ID)</span>
+            <input value={artFileId} onChange={e => setArtFileId(e.target.value)} required placeholder="UUID tệp đã tải lên…"/>
+          </label>
+          <label>
+            <span>Loại tệp</span>
+            <select value={artKind} onChange={e => setArtKind(e.target.value)}>
+              <option value="EVIDENCE_PHOTO">Ảnh minh chứng hiện trường</option>
+              <option value="DOCUMENT">Tài liệu / Biên bản PDF</option>
+              <option value="TELEMETRY">Dữ liệu hành trình / SRT</option>
+            </select>
+          </label>
+          <label>
+            <span>Mã băm SHA-256 (tùy chọn)</span>
+            <input value={artChecksum} onChange={e => setArtChecksum(e.target.value)} placeholder="64 ký tự hex…"/>
+          </label>
+          <button type="submit" disabled={busy}>Đăng ký tệp minh chứng</button>
+        </form>}
+      </section>
+
+      <section className="panel stack">
+        <h2>Danh sách gói dữ liệu ngoại tuyến</h2>
+        <ResourceState state={packagesState} loading="Đang tải danh sách gói ngoại tuyến…"/>
+        {packagesState.data && !packages.length && <EmptyState title="Chưa có gói dữ liệu ngoại tuyến nào.">
+          Các gói dữ liệu đồng bộ ngoại tuyến được xuất hoặc chuẩn bị trong dự án sẽ hiện tại đây.
+        </EmptyState>}
+        {packages.length > 0 && <div className="offlineTableWrap">
+          <table className="offlineTable">
+            <thead>
+              <tr>
+                <th>Mã gói</th>
+                <th>Nhân sự gốc</th>
+                <th>Thiết bị nguồn</th>
+                <th>Lô nguồn</th>
+                <th>Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody>
+              {packages.map(p => <tr key={p.id}>
+                <td><ShortId value={p.id} label="mã gói" compact/></td>
+                <td><ShortId value={p.originalActorId} label="mã nhân sự" compact/></td>
+                <td><ShortId value={p.sourceDeviceRegistrationId} label="mã thiết bị nguồn" compact/></td>
+                <td><ShortId value={p.sourceBatchId} label="mã lô" compact/></td>
+                <td>
+                  <button type="button" className="secondary" onClick={() => void inspectPackage(p.id)}>
+                    Kiểm tra gói
+                  </button>
+                </td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div>}
+        {selectedPkgId && <div className="offlineDetailBox">
+          <h3>Chi tiết gói #{selectedPkgId.slice(0, 8)}</h3>
+          {!selectedPkg ? <p>Đang đọc thông tin gói từ BE…</p> : <>
+            <p>Số mục thao tác trong gói: <b>{selectedPkg.items?.length ?? 0}</b></p>
+            {Boolean(selectedPkg.items?.length) && <ul>
+              {selectedPkg.items!.map(it => <li key={it.originId}>
+                <b>{it.kind}</b> · Nguồn <code>{it.originId.slice(0, 8)}</code> · Nhiệm vụ <code>{it.taskId.slice(0, 8)}</code>
+              </li>)}
+            </ul>}
+          </>}
+        </div>}
+      </section>
+    </div>}
 
     {tab === 'devices' && <section className="panel stack">
       <h2>Thiết bị hiện trường đã đăng ký ngoại tuyến</h2>

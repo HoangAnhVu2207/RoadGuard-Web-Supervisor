@@ -23,6 +23,29 @@ export type RepairEligibility = {
   missingReasons: string[];
 };
 
+export type RepairPackagePlanning = {
+  packageId?: string;
+  id?: string;
+  name?: string;
+  title?: string;
+  status?: string;
+  plannedStartAt?: string | null;
+  plannedEndAt?: string | null;
+  itemCount?: number;
+  totalItems?: number;
+  notes?: string;
+};
+
+export type TaskAssignee = {
+  taskId: string;
+  userId?: string;
+  assigneeId?: string;
+  displayName?: string;
+  fullName?: string;
+  email?: string;
+  role?: string;
+};
+
 export const correctionResults = {
   UNREPAIRED: 'Chưa sửa chữa',
   REPORTED_AWAITING_REVIEW: 'Đã báo cáo, chờ xét lại',
@@ -103,6 +126,31 @@ export async function readRepairEligibility(path: string, item: RepairItem, sign
   } catch (error) {
     if (error instanceof ApiError && error.status === 409 && error.code === 'repair_binding_not_current') return null;
     throw error;
+  }
+}
+
+export async function readPackagePlanning(project: string, packId: string, signal: AbortSignal): Promise<RepairPackagePlanning | null> {
+  try {
+    return await request<RepairPackagePlanning>(`${repairRoot(project)}/${encodeURIComponent(packId)}/planning`, {signal});
+  } catch {
+    return null;
+  }
+}
+
+export async function readTaskAssignees(project: string, taskIds: string[], signal: AbortSignal): Promise<TaskAssignee[]> {
+  const unique = [...new Set(taskIds.filter(Boolean))];
+  if (!unique.length) return [];
+  try {
+    const query = new URLSearchParams({taskIds: unique.join(',')});
+    const raw = await request<unknown>(`/projects/${encodeURIComponent(project)}/task-assignees?${query}`, {signal});
+    if (Array.isArray(raw)) return raw as TaskAssignee[];
+    if (raw && typeof raw === 'object') {
+      const items = (raw as {items?: unknown; assignees?: unknown}).items ?? (raw as {assignees?: unknown}).assignees;
+      if (Array.isArray(items)) return items as TaskAssignee[];
+    }
+    return [];
+  } catch {
+    return [];
   }
 }
 

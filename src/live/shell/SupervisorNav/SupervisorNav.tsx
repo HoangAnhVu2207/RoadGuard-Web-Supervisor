@@ -3,7 +3,7 @@ import {useGSAP} from '@gsap/react';
 import {gsap} from 'gsap';
 import {
   Activity, Bell, BrainCircuit, CalendarDays, ChartNoAxesColumn, ChevronDown, ChevronRight, ClipboardCheck,
-  Film, FolderOpen, Gauge, Map, MessageSquare, PanelLeftClose, PanelLeftOpen, Plane, Route, ShieldAlert,
+  Film, FolderOpen, Gauge, LayoutDashboard, Map, MessageSquare, PanelLeftClose, PanelLeftOpen, Plane, Route, ShieldAlert,
   ShieldCheck, SlidersHorizontal, Users, WifiOff, Workflow, X,
 } from 'lucide-react';
 import {workspaceHref} from '../../core/navigation';
@@ -12,6 +12,7 @@ import './SupervisorNav.scss';
 
 const navigation = [
   {title:'Điều hành & Phê duyệt', icon:ShieldCheck, items:[
+    ['dashboard', 'Tổng quan đa dự án', LayoutDashboard],
     ['approvals', 'Trung tâm Nghiệm thu', ShieldCheck],
     ['urgent', 'Xử lý cấp bách & An toàn', ShieldAlert],
     ['', 'Lịch giám sát', CalendarDays],
@@ -101,7 +102,7 @@ function NavGroups({project, section, compact = false, onSelect, prefix}: {
 }
 
 function Wordmark({project}: {project: string}) {
-  return <a href={workspaceHref(project)} className="supWordmark" aria-label="RoadGuard – Lịch giám sát" title="RoadGuard – Lịch giám sát">
+  return <a href={workspaceHref(project, 'dashboard')} className="supWordmark" aria-label="RoadGuard – Tổng quan đa dự án" title="RoadGuard – Tổng quan đa dự án">
     <span><Route size={19} aria-hidden="true"/></span><strong>RoadGuard</strong>
   </a>;
 }

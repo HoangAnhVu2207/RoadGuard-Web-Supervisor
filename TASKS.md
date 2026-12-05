@@ -243,3 +243,16 @@ Tệp gồm `SPEC.md`, `DESIGN.md`, `docs/API-SUP.md`, `UI_UX_AUDIT.md`, `README
 - [x] **T34 · Nhiệm vụ khảo sát (`/surveys`), Hồ sơ sửa chữa (`/repairs`) & Tiếp nhận phản ánh (`/cases`):** Thẻ ảnh drone khảo sát, sửa icon tìm kiếm `DataTable`, đồng bộ `ImageCompare` và Dark mode.
 - [x] **T35 · Dự án & Nguồn lực (`/lifecycle`, `/offline`, `/personnel`, `/drones`):** Đồng bộ Drawer Nhân sự / Thiết bị bay ở cả Light & Dark mode, `LockHint` rõ ràng.
 - [x] **T36 · Báo cáo (`/reports`), Nhật ký (`/activity`), Quản trị (`/system`) & Nghiệm thu Playwright 18 màn:** Kiểm chứng đầy đủ 18 màn + 4 màn chi tiết + thu gọn sidebar + 0 `pageerror` + 0 tràn ngang `390×844` / `1366×768` / `1920×1000`.
+
+
+## ??t ??i so?t & n?ng c?p Web Supervisor (T37?T43)
+
+Xem chi ti?t ??i so?t, ph?m vi API v? k?t qu? tri?n khai t?i [docs/SPEC-GAP-EXCESS-SUP.md](docs/SPEC-GAP-EXCESS-SUP.md).
+- [x] T37 ? Video AI Live Overlay & Telemetry Sync
+- [x] T38 ? MapLibre Nadir 90?, Pavement Layouts & Geometry Preview
+- [x] T39 ? Dashboard ?a d? ?n, H? s? c? nh?n & Qu?n m?t kh?u
+- [x] T39b ? ??ng b? Proxy Allowlist (9/9 unit test PASS)
+- [x] T40 ? ?i?u ph?i ph?n ?nh (/cases): M?ng tuy?n c?ng ty, Ngo?i ph?m vi c?ng ty & Xem nhanh khi?m khuy?t
+- [x] T41 ? Ph? duy?t h?ng lo?t, K? ho?ch g?i & ?i?u ph?i ngo?i tuy?n (prepare/artifacts)
+- [x] T42 ? Nh?n s? (organization/phone/contacts), Th?ng k? khi?m khuy?t & Th?ng b?o (safety-measures/weekly-digests)
+- [x] T43 ? ??ng b? t?i li?u, Playwright 3 viewport & Deploy Vercel

@@ -1,0 +1,142 @@
+.supDashboard {
+  gap: 18px;
+}
+.supDashCreate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.supDashGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+}
+.supDashToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  h2 { margin: 0; font-size: 16px; }
+}
+.supDashSearch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  min-width: 260px;
+  color: var(--muted);
+  input {
+    border: 0;
+    background: transparent;
+    min-height: 36px;
+    width: 100%;
+    outline: none;
+    color: var(--ink);
+    font-size: 13.5px;
+  }
+}
+.supDashCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 14px;
+}
+.supDashCard {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.supDashCardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  h3 {
+    margin: 0;
+    font-size: 15.5px;
+    line-height: 1.35;
+    a { color: var(--ink); text-decoration: none; &:hover { color: var(--accent); } }
+  }
+}
+.supDashCardSub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.supDashCode {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.supDashFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  dt { font-size: 11.5px; color: var(--muted); }
+  dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+}
+.supDashCardLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    text-decoration: none;
+  }
+}
+.supDashTimeline {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.supDashTimelineHead h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 15px;
+}
+.supDashEmptyNote {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.supDashEventList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  li a {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    text-decoration: none;
+    color: var(--ink);
+    font-size: 12.5px;
+    &:hover { border-color: var(--accent); background: var(--bg-soft, rgba(194, 65, 12, 0.04)); }
+    strong { font-size: 12.5px; color: var(--accent); }
+    time { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  }
+}
+@media (max-width: 1080px) {
+  .supDashGrid { grid-template-columns: 1fr; }
+}
