@@ -2,7 +2,10 @@
 
 .supBellBtn {
   position: relative;
-  &.isActive { background: #fff0e4; color: var(--accent); }
+  &.isActive {
+    background: color-mix(in srgb, var(--orange) 14%, transparent);
+    color: var(--accent);
+  }
 }
 
 .supBellDot {
@@ -13,29 +16,29 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 99px;
-  background: #c2410c;
+  background: var(--accent, #c2410c);
   color: #fff;
   font-size: 10px;
   font-weight: 750;
   display: grid;
   place-items: center;
   line-height: 1;
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px var(--surface, #fff);
 }
 
 .supBellPopover {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 30;
-  width: min(410px, calc(100vw - 24px));
+  z-index: 35;
+  width: min(416px, calc(100vw - 24px));
   max-height: min(520px, calc(100dvh - 96px));
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 18px 42px -12px rgba(41, 37, 36, 0.22);
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow-floating, 0 18px 42px -12px rgba(41, 37, 36, 0.22));
   overflow: hidden;
   &:focus { outline: 0; }
 }
@@ -47,43 +50,59 @@
   gap: 10px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--line);
-  background: #faf7f2;
+  background: var(--surface-soft, #faf7f2);
 
-  h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
   span { font-size: 12px; color: var(--muted); }
 }
 
 .supBellTabs {
   display: inline-flex;
   gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
-  background: #ede5dc;
+  padding: 3px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
 
   button {
     border: 0;
     padding: 5px 10px;
-    border-radius: 6px;
+    border-radius: 7px;
     font-size: 12px;
     font-weight: 650;
     background: transparent;
-    color: #5b4d42;
+    color: var(--muted);
     cursor: pointer;
+    transition: background-color 130ms ease, color 130ms ease;
 
-    &[aria-pressed='true'] { background: #fff; color: var(--accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+    &[aria-pressed='true'] {
+      background: var(--surface, #fff);
+      color: var(--accent);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
   }
 }
 
 .supBellBar {
   padding: 8px 14px;
-  border-bottom: 1px solid #f2ebe2;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
 }
 
 .supBellReadAll {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
 }
 
-.supBellError { margin: 0; padding: 8px 14px; background: #fff0eb; color: #9a2417; font-size: 12.5px; }
+.supBellError {
+  margin: 0;
+  padding: 8px 14px;
+  background: color-mix(in srgb, #dc2626 10%, var(--surface, #fff));
+  color: var(--danger, #b91c1c);
+  font-size: 12.5px;
+}
 
 .supBellList {
   overflow-y: auto;
@@ -92,7 +111,7 @@
 
 .supBellEmpty {
   margin: 0;
-  padding: 26px 16px;
+  padding: 28px 16px;
   text-align: center;
   font-size: 13.5px;
   color: var(--muted);
@@ -102,11 +121,12 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 11px 14px;
-  border-bottom: 1px solid #f2ebe2;
+  padding: 12px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  transition: background-color 120ms ease;
   &:last-child { border-bottom: 0; }
-  &.isUnread { background: #fffaf4; }
-  &:hover { background: #fdf6ec; }
+  &.isUnread { background: color-mix(in srgb, var(--orange) 6%, var(--surface, #fff)); }
+  &:hover { background: color-mix(in srgb, var(--orange) 10%, var(--surface, #fff)); }
 }
 
 .supBellIndicator {
@@ -127,28 +147,33 @@
   display: grid;
   gap: 3px;
 
-  strong { font-size: 13.5px; font-weight: 650; color: var(--ink); line-height: 1.3; }
-  p { margin: 0; font-size: 12.5px; color: #5b4d42; line-height: 1.4; }
-  time { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  strong { font-size: 13.5px; font-weight: 650; color: var(--ink); line-height: 1.35; }
+  p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  time { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; opacity: 0.85; }
 }
 
 .supBellTick {
   width: 32px;
   height: 32px;
   border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #fff;
-  color: #5b4d42;
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: var(--muted);
   display: grid;
   place-items: center;
   flex-shrink: 0;
   cursor: pointer;
-  &:hover { border-color: var(--accent); color: var(--accent); background: #fff7ed; }
+  transition: border-color 130ms ease, color 130ms ease, background-color 130ms ease;
+  &:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--orange) 10%, var(--surface, #fff));
+  }
 }
 
 .supBellFoot {
   border-top: 1px solid var(--line);
-  background: #faf7f2;
+  background: var(--surface-soft, #faf7f2);
   text-align: center;
 
   a {
@@ -157,11 +182,14 @@
     justify-content: center;
     gap: 6px;
     width: 100%;
-    padding: 10px 14px;
+    padding: 11px 14px;
     font-size: 13px;
     font-weight: 650;
     color: var(--accent);
     text-decoration: none;
-    &:hover { text-decoration: underline; background: #fff4e8; }
+    &:hover {
+      text-decoration: underline;
+      background: color-mix(in srgb, var(--orange) 8%, var(--surface-soft, #faf7f2));
+    }
   }
 }

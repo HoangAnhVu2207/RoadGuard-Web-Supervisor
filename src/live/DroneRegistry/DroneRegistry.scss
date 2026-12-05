@@ -17,8 +17,13 @@
 }
 .droneTools label, .droneForm label { display: grid; gap: 4px; min-width: 0; font-size: 13px; color: var(--muted); }
 .droneTools :is(input, select), .droneForm :is(input, select) {
-  width: 100%; min-width: 0; min-height: 40px;
-  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px 10px;
+  color: var(--ink);
 }
 .droneSearch { position: relative; display: block; }
 .droneSearch svg { position: absolute; left: 10px; top: 11px; color: var(--muted); }
@@ -40,17 +45,15 @@
 .droneSerial {
   font-family: ui-monospace, 'Cascadia Code', monospace;
   font-size: 12.5px;
-  background: #f5f0e8;
-  padding: 2px 7px;
-  border-radius: 5px;
-  color: #3f342c;
+  background: var(--surface-soft, #f5f0e8);
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--ink);
   white-space: nowrap;
 }
 
-.droneChecklist {
-  color: #5b4d42;
-  font-size: 13px;
-}
+.droneChecklist { color: var(--muted); font-size: 13px; }
 
 .droneRowBtn.secondary {
   display: inline-flex;
@@ -72,12 +75,13 @@
   padding: 0;
   border: 0;
   border-left: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface, #fff);
   color: var(--ink);
+  box-shadow: -14px 0 38px rgba(28, 25, 23, 0.22);
   overflow: auto;
 
-  &::backdrop { background: #2c211b54; }
-  article { padding: 18px; overflow-wrap: anywhere; }
+  &::backdrop { background: rgba(28, 25, 23, 0.45); backdrop-filter: blur(2px); }
+  article { padding: 20px; overflow-wrap: anywhere; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   h2 { margin: 0; font-size: 18px; min-width: 0; }
 }
@@ -89,7 +93,14 @@
 }
 
 .droneForm fieldset { display: grid; gap: 10px; min-width: 0; padding: 0; margin: 0; border: 0; }
-.droneNotice { padding: 8px 10px; border-left: 3px solid var(--accent); background: #fff5ec; margin: 0; border-radius: 6px; font-size: 13.5px; }
+.droneNotice {
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface, #fff));
+  margin: 0;
+  border-radius: 9px;
+  font-size: 13.5px;
+}
 
 @media (max-width: 520px) {
   .droneTools { grid-template-columns: minmax(0, 1fr); }

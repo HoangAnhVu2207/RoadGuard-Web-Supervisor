@@ -16,32 +16,36 @@
 .aiHubKpiGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .aiHubKpi {
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(28, 25, 23, 0.1);
-  background: #fff;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow-sm);
   display: grid;
   gap: 4px;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--line-strong);
+  }
 }
 
-.aiHubKpi span {
-  font-size: 0.82rem;
-  color: #57534e;
-}
-
-.aiHubKpi strong {
-  font-size: 1.5rem;
-  font-variant-numeric: tabular-nums;
-  color: #1c1917;
-}
-
+.aiHubKpi span { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.aiHubKpi strong { font-size: 1.55rem; font-weight: 760; font-variant-numeric: tabular-nums; color: var(--ink); }
 .aiHubKpi.isOk strong { color: #15803d; }
 .aiHubKpi.isWait strong { color: #b45309; }
 .aiHubKpi.isIssue strong { color: #b91c1c; }
+
+:root[data-theme="dark"] .aiHubKpi {
+  &.isOk strong { color: #4ade80; }
+  &.isWait strong { color: #fbbf24; }
+  &.isIssue strong { color: #f87171; }
+}
 
 .aiHubToolbar {
   display: flex;
@@ -51,51 +55,55 @@
   gap: 10px;
 }
 
-.aiHubFilterPills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+.aiHubFilterPills { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .aiHubFilterPills button {
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
-  border: 1px solid rgba(28, 25, 23, 0.12);
-  background: #fff;
-  color: #44403c;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  color: var(--muted);
   font-size: 0.83rem;
-  font-weight: 600;
+  font-weight: 620;
   cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+  &:hover { color: var(--ink); border-color: var(--line-strong); }
 }
 
 .aiHubFilterPills button[aria-pressed="true"] {
-  background: #fff7ed;
-  border-color: rgba(194, 65, 12, 0.4);
-  color: #9a3412;
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
+  border-color: color-mix(in srgb, var(--orange) 46%, var(--line));
+  color: var(--accent-strong, var(--accent));
 }
 
 .aiHubSearch {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 0 10px;
-  height: 36px;
+  padding: 0 12px;
+  height: 38px;
   border-radius: 10px;
-  border: 1px solid rgba(28, 25, 23, 0.14);
-  background: #fff;
-  min-width: 260px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface, #fff);
+  color: var(--muted);
+  min-width: 250px;
 }
 
 .aiHubSearch input {
-  border: 0;
-  background: transparent;
-  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  min-height: 0 !important;
   width: 100%;
+  color: var(--ink);
   outline: none;
 }
 
 .aiHubTableWrap {
   overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface, #fff);
 }
 
 .aiHubTable {
@@ -107,43 +115,37 @@
 .aiHubTable th,
 .aiHubTable td {
   text-align: left;
-  padding: 9px 10px;
-  border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+  padding: 11px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   white-space: nowrap;
 }
 
 .aiHubTable th {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+  font-weight: 720;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #57534e;
-  background: #faf8f4;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--surface-soft, #faf8f4);
 }
 
-.aiHubCellStack {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.aiHubRowBtns {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
+.aiHubCellStack { display: inline-flex; align-items: center; gap: 6px; }
+.aiHubRowBtns { display: inline-flex; align-items: center; gap: 6px; }
 
 .aiHubPrimaryLink {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 10px;
+  padding: 6px 11px;
   min-height: 34px;
   border-radius: 8px;
-  background: #c2410c;
+  background: var(--accent, #c2410c);
   color: #fff;
   font-size: 0.8rem;
-  font-weight: 620;
+  font-weight: 640;
   text-decoration: none;
+  transition: background-color 130ms ease, transform 120ms ease;
+  &:hover { background: var(--accent-strong, #9a3412); transform: translateY(-1px); }
 }
 
 .aiHubSubLink {
@@ -152,22 +154,16 @@
   font-size: 0.8rem !important;
 }
 
-.aiHubPrimaryLink:hover {
-  background: #9a3412;
-}
-
 .aiHubFooterNote {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 0.84rem;
-  color: #57534e;
+  color: var(--muted);
 }
 
 @media (max-width: 900px) {
-  .aiHubKpiGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .aiHubKpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .aiHubToolbarRight {

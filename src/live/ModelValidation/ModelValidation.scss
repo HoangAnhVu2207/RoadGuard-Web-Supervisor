@@ -16,33 +16,28 @@
 .modelValKpiGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .modelValKpi {
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(28, 25, 23, 0.1);
-  background: #fff;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow-sm);
   display: grid;
   gap: 4px;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--line-strong);
+  }
 }
 
-.modelValKpi span {
-  font-size: 0.82rem;
-  color: #57534e;
-}
-
-.modelValKpi strong {
-  font-size: 1.45rem;
-  font-variant-numeric: tabular-nums;
-  color: #1c1917;
-}
-
-.modelValKpi small {
-  font-size: 0.78rem;
-  color: #78716c;
-}
+.modelValKpi span { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.modelValKpi strong { font-size: 1.5rem; font-weight: 760; font-variant-numeric: tabular-nums; color: var(--ink); }
+.modelValKpi small { font-size: 0.78rem; color: var(--muted); }
 
 .modelValSectionHead {
   display: flex;
@@ -63,6 +58,9 @@
 
 .modelValTableWrap {
   overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface, #fff);
 }
 
 .modelValTable {
@@ -74,27 +72,22 @@
 .modelValTable th,
 .modelValTable td {
   text-align: left;
-  padding: 10px 12px;
-  border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+  padding: 11px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   white-space: nowrap;
 }
 
 .modelValTable th {
-  font-size: 0.77rem;
+  font-size: 0.76rem;
+  font-weight: 720;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #57534e;
-  background: #faf8f4;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--surface-soft, #faf8f4);
 }
 
-.modelValTable td.isNum {
-  font-variant-numeric: tabular-nums;
-}
-
-.modelValSamples {
-  font-size: 0.83rem;
-  color: #44403c;
-}
+.modelValTable td.isNum { font-variant-numeric: tabular-nums; }
+.modelValSamples { font-size: 0.83rem; color: var(--muted); }
 
 .modelValTwoCol {
   display: grid;
@@ -103,13 +96,9 @@
 }
 
 @media (max-width: 1480px) {
-  .modelValTwoCol {
-    grid-template-columns: 1fr;
-  }
+  .modelValTwoCol { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 1024px) {
-  .modelValKpiGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .modelValKpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -21,35 +21,36 @@
   border-radius: 999px;
   font-size: 0.85rem;
   font-weight: 700;
-  background: #f5f5f4;
-  color: #44403c;
-  border: 1px solid rgba(28, 25, 23, 0.12);
+  background: var(--surface-soft, #f5f5f4);
+  color: var(--muted);
+  border: 1px solid var(--line);
 }
 
 .approvalsTotalBadge.hasPending {
-  background: #fff7ed;
-  color: #9a3412;
-  border-color: rgba(194, 65, 12, 0.3);
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
+  color: var(--accent-strong, var(--accent));
+  border-color: color-mix(in srgb, var(--orange) 32%, transparent);
 }
 
 .approvalsNotice {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #fff7ed;
-  border: 1px solid rgba(194, 65, 12, 0.25);
-  color: #7c2d12;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface, #fff));
+  border: 1px solid color-mix(in srgb, var(--orange) 28%, transparent);
+  color: var(--accent-strong, var(--accent));
   font-weight: 600;
+  font-size: 13.5px;
 }
 
 .approvalsTabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   padding: 6px;
   border-radius: 14px;
-  background: #f5f2ec;
-  border: 1px solid rgba(28, 25, 23, 0.08);
+  background: var(--surface-soft, #f5f2ec);
+  border: 1px solid var(--line);
 }
 
 .approvalsTabBtn {
@@ -60,22 +61,23 @@
   border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
-  color: #44403c;
+  color: var(--muted);
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 620;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .approvalsTabBtn:hover {
-  background: rgba(255, 255, 255, 0.65);
+  background: color-mix(in srgb, var(--surface, #fff) 65%, transparent);
+  color: var(--ink);
 }
 
 .approvalsTabBtn.isActive {
-  background: #fff;
-  color: #9a3412;
-  border-color: rgba(194, 65, 12, 0.26);
-  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.08);
+  background: var(--surface, #fff);
+  color: var(--accent-strong, var(--accent));
+  border-color: color-mix(in srgb, var(--orange) 30%, var(--line));
+  box-shadow: var(--shadow-sm);
 }
 
 .approvalsTabCount {
@@ -85,21 +87,19 @@
   border-radius: 999px;
   display: inline-grid;
   place-items: center;
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 720;
   font-variant-numeric: tabular-nums;
-  background: rgba(28, 25, 23, 0.08);
-  color: #57534e;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--muted);
 }
 
 .approvalsTabCount.isHot {
-  background: #c2410c;
+  background: var(--accent, #c2410c);
   color: #fff;
 }
 
-.approvalsPanel {
-  padding: 20px 22px;
-}
+.approvalsPanel { padding: 20px 22px; }
 
 .approvalsSectionHead {
   display: flex;
@@ -109,10 +109,7 @@
   gap: 10px;
 }
 
-.approvalsSectionHead h2 {
-  margin: 0;
-  font-size: 1.05rem;
-}
+.approvalsSectionHead h2 { margin: 0; font-size: 1.05rem; }
 
 .approvalsGeoSummary {
   display: flex;
@@ -120,10 +117,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 13px 15px;
   border-radius: 12px;
-  background: #faf8f4;
-  border: 1px solid rgba(28, 25, 23, 0.08);
+  background: var(--surface-soft, #faf8f4);
+  border: 1px solid var(--line);
 }
 
 .approvalsInlineMeta {
@@ -133,22 +130,19 @@
   gap: 8px;
   margin-top: 4px;
   font-size: 0.86rem;
-  color: #57534e;
+  color: var(--muted);
 }
 
 .approvalsDecisionBox {
   display: grid;
   gap: 12px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(194, 65, 12, 0.22);
-  background: #fffcf8;
+  padding: 16px 18px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--orange) 26%, var(--line));
+  background: color-mix(in srgb, var(--orange) 4%, var(--surface, #fff));
 }
 
-.approvalsDecisionBox h3 {
-  margin: 0;
-  font-size: 0.96rem;
-}
+.approvalsDecisionBox h3 { margin: 0; font-size: 0.96rem; }
 
 .approvalsFormRow {
   display: grid;
@@ -160,44 +154,38 @@
   display: grid;
   gap: 5px;
   font-size: 0.84rem;
-  font-weight: 600;
-  color: #44403c;
+  font-weight: 620;
+  color: var(--ink);
 }
 
-.approvalsBtnGroup {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.approvalsCardList {
-  display: grid;
-  gap: 12px;
-}
+.approvalsBtnGroup { display: flex; flex-wrap: wrap; gap: 10px; }
+.approvalsCardList { display: grid; gap: 12px; }
 
 .approvalsBatchBar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: #fff7ed;
-  border: 1px solid rgba(194, 65, 12, 0.22);
+  padding: 13px 16px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--orange) 8%, var(--surface, #fff));
+  border: 1px solid color-mix(in srgb, var(--orange) 28%, var(--line));
+  box-shadow: var(--shadow-sm);
 }
 
 .approvalsBatchCheck {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: #44403c;
+  gap: 8px;
+  font-size: 0.87rem;
+  font-weight: 650;
+  color: var(--ink);
   cursor: pointer;
   white-space: nowrap;
   input[type='checkbox'] {
     width: 17px;
     height: 17px;
+    accent-color: var(--orange);
   }
 }
 
@@ -205,20 +193,36 @@
   width: 17px;
   height: 17px;
   cursor: pointer;
+  accent-color: var(--orange);
+}
+
+.approvalsItemCard {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  display: grid;
+  gap: 10px;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  &:hover {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-sm);
+  }
 }
 
 .approvalsItemCard.isSelected {
-  border-color: rgba(194, 65, 12, 0.45);
-  background: #fffaf3;
+  border-color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 5%, var(--surface, #fff));
+  box-shadow: inset 3px 0 0 var(--orange);
 }
 
 .approvalsBatchReport {
   display: grid;
   gap: 8px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: #faf8f4;
-  border: 1px solid rgba(28, 25, 23, 0.12);
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: var(--surface-soft, #faf8f4);
+  border: 1px solid var(--line);
 }
 
 .approvalsBatchReportHead {
@@ -242,20 +246,11 @@
     align-items: center;
     gap: 8px;
     font-size: 0.84rem;
-    padding: 6px 8px;
-    border-radius: 8px;
-    background: #fff;
-    border: 1px solid rgba(28, 25, 23, 0.08);
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: var(--surface, #fff);
+    border: 1px solid var(--line);
   }
-}
-
-.approvalsItemCard {
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(28, 25, 23, 0.1);
-  background: #fffdf9;
-  display: grid;
-  gap: 10px;
 }
 
 .approvalsItemTop {
@@ -268,9 +263,9 @@
 
 .approvalsPlanText {
   margin: 0;
-  font-size: 0.88rem;
-  color: #44403c;
-  line-height: 1.45;
+  font-size: 0.89rem;
+  color: var(--muted);
+  line-height: 1.5;
 }
 
 .approvalsInlineAction {
@@ -280,17 +275,8 @@
   align-items: center;
 }
 
-.approvalsSubList {
-  margin-top: 8px;
-  display: grid;
-  gap: 8px;
-}
-
-.approvalsSubList h3 {
-  margin: 0;
-  font-size: 0.92rem;
-  color: #57534e;
-}
+.approvalsSubList { margin-top: 8px; display: grid; gap: 8px; }
+.approvalsSubList h3 { margin: 0; font-size: 0.92rem; color: var(--muted); }
 
 .approvalsMiniRows {
   display: grid;
@@ -303,37 +289,32 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(28, 25, 23, 0.09);
-  background: #fff;
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
   text-decoration: none;
   color: inherit;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
+  transition: border-color 130ms ease, background-color 130ms ease, transform 120ms ease;
 }
 
 .approvalsMiniRow:hover {
-  border-color: rgba(194, 65, 12, 0.35);
-  background: #fffaf5;
+  border-color: color-mix(in srgb, var(--orange) 45%, var(--line));
+  background: color-mix(in srgb, var(--orange) 5%, var(--surface, #fff));
+  transform: translateY(-1px);
 }
 
 .approvalsMiniRow > span:last-child {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #9a3412;
-  font-weight: 600;
+  color: var(--accent-strong, var(--accent));
+  font-weight: 650;
 }
 
-.closureChecklist {
-  display: grid;
-  gap: 12px;
-}
-
-.closureChecklist h3 {
-  margin: 0;
-  font-size: 0.96rem;
-}
+.closureChecklist { display: grid; gap: 12px; }
+.closureChecklist h3 { margin: 0; font-size: 0.96rem; }
 
 .closureGrid {
   display: grid;
@@ -342,60 +323,51 @@
 }
 
 .closureCheckItem {
-  padding: 12px 14px;
+  padding: 13px 15px;
   border-radius: 12px;
-  border: 1px solid rgba(28, 25, 23, 0.1);
-  background: #faf8f4;
+  border: 1px solid var(--line);
+  background: var(--surface-soft, #faf8f4);
   display: grid;
   gap: 8px;
   justify-items: start;
 }
 
 .closureCheckItem.is-ok {
-  border-color: rgba(21, 128, 61, 0.25);
-  background: #f0fdf4;
+  border-color: color-mix(in srgb, #15803d 32%, transparent);
+  background: color-mix(in srgb, #15803d 8%, var(--surface, #fff));
 }
 
 .closureCheckItem.is-warn {
-  border-color: rgba(194, 65, 12, 0.24);
-  background: #fffaf5;
+  border-color: color-mix(in srgb, var(--orange) 30%, transparent);
+  background: color-mix(in srgb, var(--orange) 6%, var(--surface, #fff));
 }
 
-.closureCheckItem strong {
-  font-size: 0.86rem;
-  color: #1c1917;
-}
+.closureCheckItem strong { font-size: 0.86rem; color: var(--ink); }
 
 .transferStats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .transferStats > div {
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: 12px;
-  border: 1px solid rgba(28, 25, 23, 0.1);
-  background: #faf8f4;
+  border: 1px solid var(--line);
+  background: var(--surface-soft, #faf8f4);
   display: grid;
   gap: 4px;
 }
 
-.transferStats span {
-  font-size: 0.82rem;
-  color: #57534e;
-}
-
+.transferStats span { font-size: 0.82rem; color: var(--muted); }
 .transferStats strong {
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   font-variant-numeric: tabular-nums;
-  color: #1c1917;
+  color: var(--ink);
 }
 
 @media (max-width: 960px) {
-  .closureGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .closureGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .transferStats,
   .approvalsFormRow,
   .approvalsInlineAction,

@@ -9,47 +9,47 @@
 .offlineKpiRow {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .offlineKpiCard {
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(28, 25, 23, 0.1);
-  background: #fff;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow-sm);
   display: grid;
   gap: 4px;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--line-strong);
+  }
 }
 
-.offlineKpiCard span {
-  font-size: 0.82rem;
-  color: #57534e;
-}
-
-.offlineKpiCard strong {
-  font-size: 1.45rem;
-  font-variant-numeric: tabular-nums;
-  color: #1c1917;
-}
+.offlineKpiCard span { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.offlineKpiCard strong { font-size: 1.5rem; font-weight: 760; font-variant-numeric: tabular-nums; color: var(--ink); }
 
 .offlineNotice {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #fff7ed;
-  border: 1px solid rgba(194, 65, 12, 0.25);
-  color: #7c2d12;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface, #fff));
+  border: 1px solid color-mix(in srgb, var(--orange) 28%, transparent);
+  color: var(--accent-strong, var(--accent));
   font-weight: 600;
+  font-size: 13.5px;
 }
 
 .offlineTabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   padding: 6px;
-  border-radius: 12px;
-  background: #f5f2ec;
-  border: 1px solid rgba(28, 25, 23, 0.08);
+  border-radius: 14px;
+  background: var(--surface-soft, #f5f2ec);
+  border: 1px solid var(--line);
 }
 
 .offlineTabs button {
@@ -57,20 +57,25 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
-  color: #44403c;
+  color: var(--muted);
   font-size: 0.87rem;
-  font-weight: 600;
+  font-weight: 620;
   cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  &:hover {
+    background: color-mix(in srgb, var(--surface, #fff) 65%, transparent);
+    color: var(--ink);
+  }
 }
 
 .offlineTabs button.isActive {
-  background: #fff;
-  color: #9a3412;
-  border-color: rgba(194, 65, 12, 0.26);
-  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.08);
+  background: var(--surface, #fff);
+  color: var(--accent-strong, var(--accent));
+  border-color: color-mix(in srgb, var(--orange) 30%, var(--line));
+  box-shadow: var(--shadow-sm);
 }
 
 .offlineFormCard h2 {
@@ -92,16 +97,17 @@
   display: grid;
   gap: 5px;
   font-size: 0.84rem;
-  font-weight: 600;
-  color: #44403c;
+  font-weight: 620;
+  color: var(--ink);
 }
 
-.offlineReasonField {
-  grid-column: 1 / -1;
-}
+.offlineReasonField { grid-column: 1 / -1; }
 
 .offlineTableWrap {
   overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface, #fff);
 }
 
 .offlineTable {
@@ -113,49 +119,35 @@
 .offlineTable th,
 .offlineTable td {
   text-align: left;
-  padding: 10px 12px;
-  border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+  padding: 11px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   white-space: nowrap;
 }
 
 .offlineTable th {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+  font-weight: 720;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #57534e;
-  background: #faf8f4;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--surface-soft, #faf8f4);
 }
 
-.offlineRevokeInline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.offlineRevokeInline input {
-  width: 180px;
-}
-
-.offlineMuted {
-  color: #a8a29e;
-}
+.offlineRevokeInline { display: inline-flex; align-items: center; gap: 6px; }
+.offlineRevokeInline input { width: 180px; }
+.offlineMuted { color: var(--muted); opacity: 0.75; }
 
 .offlineDetailBox {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #faf8f4;
-  border: 1px solid rgba(28, 25, 23, 0.1);
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface-soft, #faf8f4);
+  border: 1px solid var(--line);
   font-size: 0.86rem;
 }
 
-.offlineDetailBox h3 {
-  margin: 0 0 6px;
-  font-size: 0.94rem;
-}
+.offlineDetailBox h3 { margin: 0 0 6px; font-size: 0.94rem; }
 
 @media (max-width: 860px) {
   .offlineKpiRow,
-  .offlineGrantForm {
-    grid-template-columns: 1fr;
-  }
+  .offlineGrantForm { grid-template-columns: 1fr; }
 }

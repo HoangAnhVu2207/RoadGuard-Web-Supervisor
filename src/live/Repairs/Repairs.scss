@@ -1,4 +1,4 @@
-.repairQueue { display: grid; gap: 10px; }
+.repairQueue { display: grid; gap: 12px; }
 
 .repairPackBar {
   display: flex;
@@ -18,17 +18,23 @@
   align-items: center;
   gap: 6px;
   min-height: 36px;
-  padding: 0 12px;
+  padding: 0 13px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #fff;
-  color: #5b4d42;
+  background: var(--surface, #fff);
+  color: var(--muted);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 620;
   cursor: pointer;
+  transition: border-color 130ms ease, background-color 130ms ease, color 130ms ease;
 
-  &:hover { border-color: #d9b89c; color: var(--ink); }
-  &.isActive { background: #fff0e4; border-color: #e2a472; color: #9a3412; font-weight: 700; }
+  &:hover { border-color: var(--line-strong); color: var(--ink); }
+  &.isActive {
+    background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
+    border-color: color-mix(in srgb, var(--orange) 46%, var(--line));
+    color: var(--accent-strong, var(--accent));
+    font-weight: 700;
+  }
 }
 
 .repairExportBtn.secondary {
@@ -42,24 +48,16 @@
 
 .repairNotice {
   margin: 0;
-  padding: 9px 12px;
+  padding: 10px 14px;
   border-left: 3px solid var(--accent);
-  background: #fff5ec;
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface, #fff));
+  border-radius: 9px;
   font-size: 13.5px;
+  color: var(--ink);
 }
 
-.repairPlanCell {
-  display: grid;
-  gap: 3px;
-}
-
-.repairTitleHeading {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.35;
-}
-
+.repairPlanCell { display: grid; gap: 3px; }
+.repairTitleHeading { margin: 0; font-size: 14px; line-height: 1.35; }
 .repairTitleLink {
   color: var(--ink);
   font-weight: 680;
@@ -78,49 +76,63 @@
 .repairModeBadge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 650;
-  background: #f5f0e8;
-  color: #5b4d42;
+  background: var(--surface-soft, #f5f0e8);
+  color: var(--muted);
+  border: 1px solid var(--line);
 
   &.isFast {
-    background: #fef3c7;
-    color: #92400e;
-    border: 1px solid #fde68a;
+    background: color-mix(in srgb, #d97706 14%, var(--surface, #fff));
+    color: #b45309;
+    border-color: color-mix(in srgb, #d97706 32%, transparent);
   }
 }
+:root[data-theme="dark"] .repairModeBadge.isFast { color: #fbbf24; }
 
-.repairIdStack {
-  display: grid;
-  gap: 3px;
-  font-size: 12px;
-  color: var(--muted);
-}
+.repairIdStack { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 
 .repairHeadingTitle {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   h1 { margin: 0; }
 }
 .repairHeading h2 { font-size: 18px; margin: 0; }
 .repairComparison {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
   h2 { font-size: 17px; margin: 0; }
 }
 .repairAttempt {
   > p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
-  & + & { border-block-start: 1px solid var(--line); padding-block-start: 10px; }
+  & + & { border-block-start: 1px solid var(--line); padding-block-start: 12px; }
 }
-.repairPhotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 8px; }
+.repairPhotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 10px; }
 .repairPhoto.secondary {
-  display: grid; align-content: start; text-align: start; overflow: hidden; padding: 0; color: var(--ink);
+  display: grid;
+  align-content: start;
+  text-align: start;
+  overflow: hidden;
+  padding: 0;
+  color: var(--ink);
   img, .repairImageUnavailable {
-    width: 100%; height: auto; aspect-ratio: 16 / 10; display: block; object-fit: contain; background: #f6f0e8;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    display: block;
+    object-fit: contain;
+    background: var(--surface-soft, #f6f0e8);
     max-height: 230px;
   }
-  .repairImageUnavailable { display: grid; place-content: center; justify-items: center; gap: 6px; font-size: 12px; }
-  > span:not(.repairImageUnavailable) { display: grid; padding: 8px 10px; gap: 3px; }
+  .repairImageUnavailable { display: grid; place-content: center; justify-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  > span:not(.repairImageUnavailable) { display: grid; padding: 9px 11px; gap: 3px; }
   strong { font-size: 13px; }
   small { color: var(--muted); font-weight: 400; }
 }
@@ -141,8 +153,13 @@
   span { color: var(--muted); font-size: 13px; }
 }
 .repairSafetyRow {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px;
-  border-block-start: 1px solid var(--line); margin-block-start: 6px; padding-block: 8px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 6px;
+  padding-block: 8px;
   overflow-wrap: anywhere;
 }
 @media (max-width: 680px) {

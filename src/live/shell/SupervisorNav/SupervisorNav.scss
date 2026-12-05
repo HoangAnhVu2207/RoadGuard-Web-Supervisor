@@ -1,14 +1,15 @@
 .supRail {
-  background: var(--surface);
+  background: var(--surface, #fff);
   border-right: 1px solid var(--line);
   position: sticky;
   top: 0;
+  z-index: 40;
   height: 100vh;
   height: 100dvh;
   align-self: start;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 20px;
+  gap: 18px;
   padding: 16px 12px 12px;
   color: var(--ink);
 }
@@ -18,64 +19,161 @@
   gap: 10px;
   color: var(--ink);
   text-decoration: none;
-  font-size: 19px;
+  font-size: 18.5px;
   letter-spacing: -.035em;
   width: fit-content;
   min-height: 44px;
   padding-inline: 5px;
+  transition: opacity 140ms ease;
+  &:hover { opacity: 0.88; }
 }
-.supWordmark span { background: #fff1e6; color: var(--accent); border-radius: 9px; display: grid; place-items: center; inline-size: 34px; block-size: 34px; }
-.supNavGroups { display: grid; gap: 5px; align-content: start; }
+.supWordmark span {
+  background: color-mix(in srgb, var(--orange) 14%, var(--surface, #fff));
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--orange) 22%, transparent);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+}
+.supNavGroups {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  overflow-y: auto;
+  padding-right: 2px;
+}
 .supNavGroup { min-width: 0; position: relative; }
-.supNavGroupButton, .supNavLinks a, .supCollapse, .supDrawerNotifications {
-  display: flex; align-items: center; text-align: left; gap: 9px; min-height: 44px; width: 100%;
-  padding: 8px 9px; border-radius: 8px; color: #51443b; text-decoration: none; font-size: 13px;
+.supNavGroupButton,
+.supNavLinks a,
+.supCollapse,
+.supDrawerNotifications {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  min-height: 40px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 550;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
-.supNavGroupButton { font-weight: 660; white-space: nowrap; }
+.supNavGroupButton {
+  font-weight: 660;
+  color: var(--ink);
+  white-space: nowrap;
+}
 .supNavGroupButton[data-active='true'] { color: var(--accent); }
-.supNavGroupButton svg, .supNavLinks a svg, .supCollapse svg { flex-shrink: 0; }
-.supChevron { margin-left: auto; }
-.supNavLinks { display: grid; gap: 2px; padding: 2px 0 5px 13px; }
+.supNavGroupButton svg,
+.supNavLinks a svg,
+.supCollapse svg { flex-shrink: 0; }
+.supChevron { margin-left: auto; opacity: 0.7; transition: transform 150ms ease; }
+.supNavLinks {
+  display: grid;
+  gap: 2px;
+  padding: 3px 0 6px 12px;
+  margin-left: 8px;
+  border-left: 1px solid var(--line);
+}
 .supNavLinks[hidden] { display: none; }
 .supNavLinks.isFlyout {
-  position: absolute; left: calc(100% + 10px); top: 0; z-index: 35; min-width: 218px;
-  padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
-  box-shadow: 0 14px 36px -10px rgba(41, 37, 36, 0.22);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 0;
+  z-index: 45;
+  min-width: 230px;
+  margin-left: 0;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow-floating, 0 18px 40px -10px rgba(28, 25, 23, 0.24));
 }
 .supFlyoutTitle {
-  padding: 4px 8px 6px; margin-bottom: 4px; border-bottom: 1px solid #f0e8df;
-  font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted);
+  padding: 4px 10px 7px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
 }
-.supNavLinks a[aria-current='page'] { background: #fff1e4; color: #9a3412; font-weight: 670; box-shadow: inset 3px 0 var(--orange); }
-.supNavGroupButton:hover, .supNavLinks a:hover, .supCollapse:hover, .supDrawerNotifications:hover { background: #faf0e7; }
-.supCollapse { border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; color: var(--muted); }
+.supNavLinks a[aria-current='page'] {
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
+  color: var(--accent-strong, var(--accent));
+  font-weight: 680;
+  box-shadow: inset 3px 0 0 var(--orange);
+}
+.supNavGroupButton:hover,
+.supNavLinks a:hover,
+.supCollapse:hover,
+.supDrawerNotifications:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+}
+.supNavLinks a[aria-current='page']:hover {
+  background: color-mix(in srgb, var(--orange) 16%, var(--surface, #fff));
+  color: var(--accent-strong, var(--accent));
+}
+.supCollapse {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 9px 9px;
+  color: var(--muted);
+  padding-top: 10px;
+}
 .supRailDrawer { display: none; }
 .railCompact .supRail { padding-inline: 9px; }
 .railCompact .supRail .supWordmark { padding: 0; justify-self: center; }
-.railCompact .supRail .supWordmark strong, .railCompact .supNavGroupButton span,
-.railCompact .supRail .supChevron, .railCompact .supCollapse span { display: none; }
-.railCompact .supRail .supNavGroupButton, .railCompact .supCollapse { justify-content: center; }
+.railCompact .supRail .supWordmark strong,
+.railCompact .supNavGroupButton span,
+.railCompact .supRail .supChevron,
+.railCompact .supCollapse span { display: none; }
+.railCompact .supRail .supNavGroupButton,
+.railCompact .supCollapse { justify-content: center; }
 
 @media (max-width: 900px), (max-height: 530px) {
   .supRail { display: none; }
   .supRailDrawer[open] {
-    display: block; position: fixed; inset: 0 auto 0 0; margin: 0; padding: 0;
-    width: min(300px, calc(100vw - 32px)); max-height: 100dvh; height: 100dvh; max-width: none;
-    background: #fff; color: var(--ink); border: 0; border-right: 1px solid var(--line);
+    display: block;
+    position: fixed;
+    inset: 0 auto 0 0;
+    margin: 0;
+    padding: 0;
+    width: min(304px, calc(100vw - 32px));
+    max-height: 100dvh;
+    height: 100dvh;
+    max-width: none;
+    background: var(--surface, #fff);
+    color: var(--ink);
+    border: 0;
+    border-right: 1px solid var(--line);
+    box-shadow: 12px 0 36px rgba(28, 25, 23, 0.24);
   }
-  .supRailDrawer::backdrop { background: #2f241d60; }
-  .supDrawerBody { min-height: 100%; padding: 12px; display: grid; gap: 14px; grid-template-rows: auto 1fr auto; }
-  .supDrawerHeading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .supDrawerNotifications { border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
-}
-
-.supRail {
-  z-index: 40;
-}
-.supNavLinks.isFlyout {
-  z-index: 45;
-  min-width: 224px;
-  border-color: var(--border-strong, var(--line));
-  background: var(--surface, #fff);
-  box-shadow: var(--shadow-floating, 0 18px 40px -10px rgba(28, 25, 23, 0.28));
+  .supRailDrawer::backdrop {
+    background: rgba(28, 25, 23, 0.45);
+    backdrop-filter: blur(2px);
+  }
+  .supDrawerBody {
+    min-height: 100%;
+    padding: 14px;
+    display: grid;
+    gap: 14px;
+    grid-template-rows: auto 1fr auto;
+  }
+  .supDrawerHeading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .supDrawerNotifications {
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 8px 8px;
+  }
 }

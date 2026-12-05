@@ -19,24 +19,26 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  color: #57534e;
+  color: var(--muted);
 }
 
 .activityPresets button {
-  padding: 6px 11px;
+  padding: 6px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(28, 25, 23, 0.12);
-  background: #fff;
-  color: #44403c;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  color: var(--muted);
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 620;
   cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+  &:hover { color: var(--ink); border-color: var(--line-strong); }
 }
 
 .activityPresets button[aria-pressed="true"] {
-  background: #fff7ed;
-  border-color: rgba(194, 65, 12, 0.4);
-  color: #9a3412;
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
+  border-color: color-mix(in srgb, var(--orange) 46%, var(--line));
+  color: var(--accent-strong, var(--accent));
 }
 
 .activityRightFilters {
@@ -50,24 +52,33 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 0 10px;
-  height: 36px;
+  padding: 0 12px;
+  height: 38px;
   border-radius: 10px;
-  border: 1px solid rgba(28, 25, 23, 0.14);
-  background: #fff;
+  border: 1px solid var(--line-strong);
+  background: var(--surface, #fff);
+  color: var(--muted);
   min-width: 240px;
 }
 
 .activitySearch input {
-  border: 0;
-  background: transparent;
-  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  min-height: 0 !important;
   width: 100%;
+  color: var(--ink);
   outline: none;
 }
 
 .activityTableWrap {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface, #fff);
 }
 
 .activityTable {
@@ -79,30 +90,28 @@
 .activityTable th,
 .activityTable td {
   text-align: left;
-  padding: 10px 12px;
-  border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+  padding: 11px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   vertical-align: middle;
 }
 
 .activityTable th {
-  font-size: 0.77rem;
+  font-size: 0.76rem;
+  font-weight: 720;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #57534e;
-  background: #faf8f4;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--surface-soft, #faf8f4);
   white-space: nowrap;
 }
 
 .activityTable td.isTime {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  color: #44403c;
+  color: var(--muted);
 }
 
-.activityTable td.isSummary {
-  max-width: 420px;
-  line-height: 1.4;
-}
+.activityTable td.isSummary { max-width: 420px; line-height: 1.45; }
 
 .activitySourceCell {
   display: inline-flex;
@@ -115,28 +124,21 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #9a3412;
-  font-weight: 600;
+  color: var(--accent-strong, var(--accent));
+  font-weight: 620;
   text-decoration: none;
   font-size: 0.82rem;
+  &:hover { text-decoration: underline; }
 }
 
-.activityJump:hover {
-  text-decoration: underline;
-}
-
-.activityPager {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
+.activityPager { display: flex; justify-content: flex-end; gap: 8px; }
 
 .activityFooterNote {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 0.82rem;
-  color: #78716c;
+  color: var(--muted);
 }
 
 .activityPage,
@@ -146,12 +148,6 @@
   max-width: 100%;
 }
 .activityToolbar > * {
-  max-width: 100%;
-  overflow-x: auto;
-}
-.activityTableWrap {
-  min-width: 0;
-  width: 100%;
   max-width: 100%;
   overflow-x: auto;
 }
