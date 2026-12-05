@@ -1,0 +1,150 @@
+.urgentHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.urgentNotice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff7ed;
+  border: 1px solid rgba(194, 65, 12, 0.25);
+  color: #7c2d12;
+  font-weight: 600;
+}
+
+.urgentTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #f5f2ec;
+  border: 1px solid rgba(28, 25, 23, 0.08);
+}
+
+.urgentTabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #44403c;
+  font-size: 0.87rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.urgentTabs button.isActive {
+  background: #fff;
+  color: #9a3412;
+  border-color: rgba(194, 65, 12, 0.26);
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.08);
+}
+
+.urgentSectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.urgentSectionHead h2 {
+  margin: 0;
+  font-size: 1.04rem;
+}
+
+.urgentCardList {
+  display: grid;
+  gap: 12px;
+}
+
+.urgentItemCard {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(28, 25, 23, 0.1);
+  background: #fffdf9;
+  display: grid;
+  gap: 10px;
+}
+
+.urgentItemTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.urgentMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.87rem;
+}
+
+.urgentMeta strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.urgentActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.urgentSubBox {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #faf8f4;
+  border: 1px solid rgba(28, 25, 23, 0.08);
+  display: grid;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.urgentSubBox p {
+  margin: 0;
+}
+
+.urgentInlineForm {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(200px, 1.2fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.urgentSafetyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.urgentSafetyList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #faf8f4;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 900px) {
+  .urgentInlineForm {
+    grid-template-columns: 1fr;
+  }
+}

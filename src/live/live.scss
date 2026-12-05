@@ -1,6 +1,29 @@
-.liveWork label { display:grid; gap:6px; }
-.liveWork select,.liveWork input { padding:10px; border:1px solid var(--line); border-radius:8px; background:white; min-height:44px; }
-.liveWork {max-width:1160px; margin:auto;}
+.liveWork label:not(.inlineControl) { display:grid; gap:6px; }
+.liveWork select,.liveWork input:not([type=checkbox]):not([type=radio]):not([type=range]) {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  min-height: 40px;
+  color: var(--ink);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.liveWork select:focus,
+.liveWork input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,
+.liveWork textarea:focus {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+  outline: none;
+}
+.liveWork textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.liveWork {max-width:1580px; margin:0 auto;}
 .liveWork a.rowbtn {display:block;text-decoration:none;}
 .liveWork [role=alert]{color:#922f19}
 .liveWork .actions {margin:12px 0;}

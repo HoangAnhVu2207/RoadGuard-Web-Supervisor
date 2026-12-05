@@ -1,14 +1,16 @@
 import {useState,useEffect,type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
-import {session,login,logout,changeOwnPassword,type User} from './session';
-import {ApiError,errorText} from './http';
+import {session,login,logout,changeOwnPassword,type User} from './core/session';
+import {ApiError,errorText} from './core/http';
+import '@/components/arc/foundation.css';
 import '../shell.scss';
+import {initTheme} from './core/theme';
 import './live.scss';
-import Workspace from './Workspace';
-import {clearAgenda} from './Agenda';
-import {SupervisorLogin,SupervisorPasswordChange} from './SupervisorLogin';
-import {loadPreviewConfig,PreviewConfigContext,readOnlyPreview} from './preview';
-import {useResource} from './resource';
+import Workspace from './shell/Workspace/Workspace';
+import {clearAgenda} from './Agenda/Agenda';
+import {SupervisorLogin,SupervisorPasswordChange} from './shell/SupervisorLogin/SupervisorLogin';
+import {loadPreviewConfig,PreviewConfigContext,readOnlyPreview} from './core/preview';
+import {useResource} from './core/resource';
 
 function signInMessage(error: unknown) {
   if (error instanceof ApiError) {
@@ -91,4 +93,5 @@ function Supervisor(){
     <Workspace displayName={user.displayName} signOut={signOut} error={error}/>
   </PreviewConfigContext.Provider>;
 }
+initTheme();
 createRoot(document.getElementById('root')!).render(<Supervisor/>);

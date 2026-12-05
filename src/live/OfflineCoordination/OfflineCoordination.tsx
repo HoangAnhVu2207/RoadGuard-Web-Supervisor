@@ -1,0 +1,384 @@
+import {useState, type FormEvent} from 'react';
+import {
+  KeyRound, Package, RefreshCw, ShieldBan, ShieldCheck, Smartphone, WifiOff,
+} from 'lucide-react';
+import {errorText, pages, request, writeJson} from '../core/http';
+import {projectRoot} from '../core/schedule';
+import {useResource} from '../core/resource';
+import {usePreviewConfig} from '../core/preview';
+import {EmptyState, ResourceState} from '../shared/ResourceState/ResourceState';
+import {ShortId, StatusPill} from '../shared/RecordMeta/RecordMeta';
+import {LockHint} from '../shared/LockHint/LockHint';
+import {PageHeader} from '../shared/PageHeader/PageHeader';
+import {KpiCard, KpiStrip} from '../shared/KpiCard/KpiCard';
+import {TabBar} from '../shared/TabBar/TabBar';
+import {formatDateTime, statusLabel} from '../core/labels';
+import './OfflineCoordination.scss';
+
+type OfflineDevice = {
+  id: string;
+  projectId: string;
+  actorId: string;
+  deviceId: string;
+  revision: number;
+  role: string;
+  registeredAt: string;
+  revokedAt?: string | null;
+};
+
+type OfflinePackage = {
+  id: string;
+  projectId: string;
+  originalActorId: string;
+  sourceDeviceRegistrationId: string;
+  sourceBatchId: string;
+};
+
+type OfflineGrant = {
+  id: string;
+  projectId: string;
+  packageId: string;
+  issuedAt: string;
+  expiresAt: string;
+  revokedAt?: string | null;
+};
+
+type PackageDetail = {
+  id?: string;
+  packageId?: string;
+  version?: string;
+  items?: {
+    originId: string;
+    kind: string;
+    corePayloadHash: string;
+    envelopeHash: string;
+    taskId: string;
+    assignmentId: string;
+    snapshotId: string;
+    repairResourceId?: string | null;
+  }[];
+};
+
+type GrantDetail = OfflineGrant & {version?: string; recipientDeviceRegistrationId?: string; reason?: string};
+
+type OfflineTab = 'grants' | 'packages' | 'devices';
+
+export default function OfflineCoordination({project}: {project: string}) {
+  const {capabilities} = usePreviewConfig();
+  const [tab, setTab] = useState<OfflineTab>('grants');
+  const [refresh, setRefresh] = useState(0);
+  const [notice, setNotice] = useState('');
+
+  // Form state for issuing a new handover grant
+  const [packageId, setPackageId] = useState('');
+  const [recipientDeviceId, setRecipientDeviceId] = useState('');
+  const [grantReason, setGrantReason] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Revoke state
+  const [revokeTarget, setRevokeTarget] = useState<string>('');
+  const [revokeReason, setRevokeReason] = useState('');
+
+  // Detail inspection state
+  const [selectedPkg, setSelectedPkg] = useState<PackageDetail | null>(null);
+  const [selectedPkgId, setSelectedPkgId] = useState('');
+
+  const root = projectRoot(project) + '/offline';
+  const grantsState = useResource(`offline-grants/${project}/${refresh}`, signal => pages<OfflineGrant>(root + '/grants', signal));
+  const packagesState = useResource(`offline-packages/${project}/${refresh}`, signal => pages<OfflinePackage>(root + '/packages', signal));
+  const devicesState = useResource(`offline-devices/${project}/${refresh}`, signal => pages<OfflineDevice>(root + '/devices', signal));
+
+  const grants = grantsState.data ?? [];
+  const packages = packagesState.data ?? [];
+  const devices = devicesState.data ?? [];
+  const activeDevices = devices.filter(d => !d.revokedAt);
+  const activeGrants = grants.filter(g => !g.revokedAt && new Date(g.expiresAt).getTime() > Date.now());
+
+  async function inspectPackage(id: string) {
+    setSelectedPkgId(id);
+    setSelectedPkg(null);
+    try {
+      const detail = await request<PackageDetail>(`${root}/packages/${id}`);
+      setSelectedPkg(detail);
+    } catch (e) {
+      setNotice(errorText(e));
+    }
+  }
+
+  async function issueGrant(e: FormEvent) {
+    e.preventDefault();
+    if (!capabilities.manageOffline || busy) return;
+    const pkg = packageId.trim();
+    const dev = recipientDeviceId.trim();
+    const reason = grantReason.trim();
+    if (!pkg || !dev || !reason) {
+      setNotice('Vui lòng chọn gói dữ liệu, thiết bị nhận và nhập lý do cấp quyền bàn giao.');
+      return;
+    }
+    setBusy(true);
+    setNotice('');
+    try {
+      const detail = await request<PackageDetail>(`${root}/packages/${pkg}`);
+      const items = (detail.items ?? []).map(item => ({
+        originId: item.originId,
+        kind: item.kind,
+        corePayloadHash: item.corePayloadHash,
+        envelopeHash: item.envelopeHash,
+        taskId: item.taskId,
+        assignmentId: item.assignmentId,
+        snapshotId: item.snapshotId,
+        ...(item.repairResourceId ? {repairResourceId: item.repairResourceId} : {}),
+      }));
+      if (!items.length) {
+        setNotice('Gói dữ liệu ngoại tuyến chưa có mục thao tác (items) hợp lệ để cấp quyền bàn giao.');
+        return;
+      }
+      await writeJson(`${root}/grants`, 'POST', JSON.stringify({
+        packageId: pkg,
+        recipientDeviceRegistrationId: dev,
+        items,
+        reason,
+      }), crypto.randomUUID());
+      setNotice('Đã cấp quyền bàn giao ngoại tuyến thành công.');
+      setGrantReason('');
+      setRefresh(v => v + 1);
+    } catch (err) {
+      setNotice(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revokeGrant(grantId: string) {
+    if (!capabilities.manageOffline || busy) return;
+    const reason = revokeReason.trim();
+    if (!reason) {
+      setNotice('Vui lòng nhập lý do thu hồi quyền bàn giao.');
+      return;
+    }
+    setBusy(true);
+    setNotice('');
+    try {
+      const detail = await request<GrantDetail>(`${root}/grants/${grantId}`);
+      await writeJson(`${root}/grants/${grantId}/revoke`, 'POST', JSON.stringify({reason}), crypto.randomUUID(), detail.version);
+      setNotice(`Đã thu hồi quyền bàn giao #${grantId.slice(0, 4)}.`);
+      setRevokeTarget('');
+      setRevokeReason('');
+      setRefresh(v => v + 1);
+    } catch (err) {
+      setNotice(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="stack offlinePage">
+    <PageHeader
+      title="Điều phối ngoại tuyến"
+      subtitle="Giám sát thiết bị hiện trường, gói dữ liệu ngoại tuyến và cấp/thu hồi quyền bàn giao giữa các đội khi mất mạng."
+      actions={<button type="button" className="secondary" onClick={() => setRefresh(v => v + 1)}>
+        <RefreshCw size={15} aria-hidden="true"/>Tải lại
+      </button>}
+    />
+
+    <KpiStrip>
+      <KpiCard label="Quyền bàn giao đang hiệu lực" value={`${activeGrants.length} / ${grants.length}`}
+        hint="Cấp phép đồng bộ giữa các thiết bị" tone={activeGrants.length > 0 ? 'ok' : 'default'} icon={<KeyRound size={18}/>}/>
+      <KpiCard label="Gói dữ liệu ngoại tuyến" value={packages.length}
+        hint="Gói đã mã hóa & ký từ hiện trường" icon={<Package size={18}/>}/>
+      <KpiCard label="Thiết bị hiện trường hoạt động" value={`${activeDevices.length} / ${devices.length}`}
+        hint="Thiết bị di động đã đăng ký khóa" tone={activeDevices.length > 0 ? 'ok' : 'default'} icon={<Smartphone size={18}/>}/>
+    </KpiStrip>
+
+    {notice && <p className="offlineNotice" role="status">{notice}</p>}
+
+    <TabBar
+      ariaLabel="Phân mục điều phối ngoại tuyến"
+      active={tab}
+      onChange={setTab}
+      items={[
+        {id: 'grants', label: `Quyền bàn giao (${grants.length})`, icon: <KeyRound size={15} aria-hidden="true"/>},
+        {id: 'packages', label: `Gói dữ liệu (${packages.length})`, icon: <Package size={15} aria-hidden="true"/>},
+        {id: 'devices', label: `Thiết bị ngoại tuyến (${devices.length})`, icon: <Smartphone size={15} aria-hidden="true"/>},
+      ]}
+    />
+
+    {tab === 'grants' && <div className="stack">
+      <section className="panel stack offlineFormCard">
+        <h2><ShieldCheck size={17} aria-hidden="true"/>Cấp quyền bàn giao ngoại tuyến mới</h2>
+        {!capabilities.manageOffline ? <LockHint
+          title="Cấp quyền bàn giao ngoại tuyến đang khóa"
+          reason="Phiên hiện tại đang ở chế độ chỉ đọc."
+          solution="Bật chế độ cho phép ghi (không gắn --read-only) để Giám sát viên cấp hoặc thu hồi quyền bàn giao."
+        /> : packages.length === 0 || activeDevices.length === 0 ? <LockHint compact
+          title="Chưa đủ dữ liệu để cấp quyền bàn giao"
+          reason={packages.length === 0
+            ? 'Dự án chưa có gói dữ liệu ngoại tuyến nào được xuất từ thiết bị nguồn.'
+            : 'Dự án chưa có thiết bị ngoại tuyến đang hoạt động để làm thiết bị nhận.'}
+          solution="PM hoặc Đội sửa chữa cần đăng ký thiết bị và xuất gói ngoại tuyến trên ứng dụng di động trước khi Giám sát viên cấp quyền bàn giao."
+        /> : <form className="offlineGrantForm" onSubmit={issueGrant}>
+          <label>
+            <span>Gói dữ liệu ngoại tuyến</span>
+            <select value={packageId} onChange={e => setPackageId(e.target.value)} required>
+              <option value="">— Chọn gói dữ liệu —</option>
+              {packages.map(p => <option key={p.id} value={p.id}>Gói #{p.id.slice(0, 8)} (Lô #{p.sourceBatchId.slice(0, 4)})</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Thiết bị nhận bàn giao</span>
+            <select value={recipientDeviceId} onChange={e => setRecipientDeviceId(e.target.value)} required>
+              <option value="">— Chọn thiết bị đang hoạt động —</option>
+              {activeDevices.map(d => <option key={d.id} value={d.id}>Thiết bị #{d.deviceId.slice(0, 8)} ({statusLabel(d.role)})</option>)}
+            </select>
+          </label>
+          <label className="offlineReasonField">
+            <span>Lý do cấp quyền bàn giao</span>
+            <input value={grantReason} onChange={e => setGrantReason(e.target.value)} required
+              placeholder="Ví dụ: Bàn giao ca sửa chữa khu vực mất sóng Km 0+400…"/>
+          </label>
+          <button type="submit" disabled={busy}>Cấp quyền bàn giao</button>
+        </form>}
+      </section>
+
+      <section className="panel stack">
+        <h2>Danh sách quyền bàn giao</h2>
+        <ResourceState state={grantsState} loading="Đang tải danh sách quyền bàn giao ngoại tuyến…"/>
+        {grantsState.data && !grants.length && <EmptyState title="Chưa có quyền bàn giao ngoại tuyến nào.">
+          Khi Giám sát viên cấp quyền bàn giao gói dữ liệu giữa các thiết bị hiện trường, bản ghi sẽ hiển thị tại đây.
+        </EmptyState>}
+        {grants.length > 0 && <div className="offlineTableWrap">
+          <table className="offlineTable">
+            <thead>
+              <tr>
+                <th>Mã quyền</th>
+                <th>Gói dữ liệu</th>
+                <th>Ngày cấp</th>
+                <th>Hết hạn</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {grants.map(g => {
+                const revoked = Boolean(g.revokedAt);
+                const expired = !revoked && new Date(g.expiresAt).getTime() <= Date.now();
+                return <tr key={g.id}>
+                  <td><ShortId value={g.id} label="mã quyền bàn giao" compact/></td>
+                  <td><ShortId value={g.packageId} label="mã gói" compact/></td>
+                  <td>{formatDateTime(g.issuedAt)}</td>
+                  <td>{formatDateTime(g.expiresAt)}</td>
+                  <td>
+                    <StatusPill tone={revoked ? 'issue' : expired ? 'neutral' : 'ok'}>
+                      {revoked ? 'Đã thu hồi' : expired ? 'Hết hạn' : 'Đang hiệu lực'}
+                    </StatusPill>
+                  </td>
+                  <td>
+                    {!revoked && !expired ? (
+                      revokeTarget === g.id ? <div className="offlineRevokeInline">
+                        <input value={revokeReason} onChange={e => setRevokeReason(e.target.value)}
+                          placeholder="Lý do thu hồi…" aria-label="Lý do thu hồi quyền bàn giao"/>
+                        <button type="button" disabled={busy} onClick={() => void revokeGrant(g.id)}>Xác nhận</button>
+                        <button type="button" className="secondary" onClick={() => setRevokeTarget('')}>Hủy</button>
+                      </div> : <button type="button" className="secondary" disabled={!capabilities.manageOffline}
+                        onClick={() => { setRevokeTarget(g.id); setRevokeReason(''); }}>
+                        <ShieldBan size={14} aria-hidden="true"/>Thu hồi
+                      </button>
+                    ) : <span className="offlineMuted">—</span>}
+                  </td>
+                </tr>;
+              })}
+            </tbody>
+          </table>
+        </div>}
+      </section>
+    </div>}
+
+    {tab === 'packages' && <section className="panel stack">
+      <h2>Gói dữ liệu ngoại tuyến</h2>
+      <LockHint compact
+        title="Quy trình xuất & chuẩn bị gói dữ liệu mã hóa (H5EncryptedPackage)"
+        reason="Gói dữ liệu ngoại tuyến yêu cầu phong bì mã hóa và chữ ký khóa riêng của thiết bị hiện trường đã đăng ký."
+        solution="Thiết bị di động của PM / Đội sửa chữa xuất gói đã ký lên hệ thống; Giám sát viên kiểm tra chi tiết từng mục thao tác tại đây và cấp quyền bàn giao ở tab Quyền bàn giao."
+      />
+      <ResourceState state={packagesState} loading="Đang tải danh sách gói ngoại tuyến…"/>
+      {packagesState.data && !packages.length && <EmptyState title="Chưa có gói dữ liệu ngoại tuyến nào.">
+        Các gói dữ liệu đồng bộ ngoại tuyến được xuất hoặc chuẩn bị trong dự án sẽ hiện tại đây.
+      </EmptyState>}
+      {packages.length > 0 && <div className="offlineTableWrap">
+        <table className="offlineTable">
+          <thead>
+            <tr>
+              <th>Mã gói</th>
+              <th>Nhân sự gốc</th>
+              <th>Thiết bị nguồn</th>
+              <th>Lô nguồn</th>
+              <th>Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody>
+            {packages.map(p => <tr key={p.id}>
+              <td><ShortId value={p.id} label="mã gói" compact/></td>
+              <td><ShortId value={p.originalActorId} label="mã nhân sự" compact/></td>
+              <td><ShortId value={p.sourceDeviceRegistrationId} label="mã thiết bị nguồn" compact/></td>
+              <td><ShortId value={p.sourceBatchId} label="mã lô" compact/></td>
+              <td>
+                <button type="button" className="secondary" onClick={() => void inspectPackage(p.id)}>
+                  Kiểm tra gói
+                </button>
+              </td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>}
+      {selectedPkgId && <div className="offlineDetailBox">
+        <h3>Chi tiết gói #{selectedPkgId.slice(0, 8)}</h3>
+        {!selectedPkg ? <p>Đang đọc thông tin gói từ BE…</p> : <>
+          <p>Số mục thao tác trong gói: <b>{selectedPkg.items?.length ?? 0}</b></p>
+          {Boolean(selectedPkg.items?.length) && <ul>
+            {selectedPkg.items!.map(it => <li key={it.originId}>
+              <b>{it.kind}</b> · Nguồn <code>{it.originId.slice(0, 8)}</code> · Nhiệm vụ <code>{it.taskId.slice(0, 8)}</code>
+            </li>)}
+          </ul>}
+        </>}
+      </div>}
+    </section>}
+
+    {tab === 'devices' && <section className="panel stack">
+      <h2>Thiết bị hiện trường đã đăng ký ngoại tuyến</h2>
+      <ResourceState state={devicesState} loading="Đang tải danh sách thiết bị ngoại tuyến…"/>
+      {devicesState.data && !devices.length && <EmptyState title="Chưa có thiết bị ngoại tuyến nào đăng ký trong dự án.">
+        <WifiOff size={16} aria-hidden="true"/> PM và Đội sửa chữa đăng ký thiết bị trên ứng dụng di động khi chuẩn bị làm việc ngoại tuyến.
+      </EmptyState>}
+      {devices.length > 0 && <div className="offlineTableWrap">
+        <table className="offlineTable">
+          <thead>
+            <tr>
+              <th>Mã đăng ký</th>
+              <th>Mã thiết bị</th>
+              <th>Vai trò</th>
+              <th>Nhân sự</th>
+              <th>Phiên bản khóa</th>
+              <th>Ngày đăng ký</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody>
+            {devices.map(d => <tr key={d.id}>
+              <td><ShortId value={d.id} label="mã đăng ký" compact/></td>
+              <td><ShortId value={d.deviceId} label="mã thiết bị" compact/></td>
+              <td>{statusLabel(d.role)}</td>
+              <td><ShortId value={d.actorId} label="mã nhân sự" compact/></td>
+              <td>v{d.revision}</td>
+              <td>{formatDateTime(d.registeredAt)}</td>
+              <td>
+                <StatusPill tone={d.revokedAt ? 'issue' : 'ok'}>
+                  {d.revokedAt ? `Đã thu hồi (${formatDateTime(d.revokedAt)})` : 'Đang hoạt động'}
+                </StatusPill>
+              </td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>}
+    </section>}
+  </section>;
+}

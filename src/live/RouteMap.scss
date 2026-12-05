@@ -1,8 +1,0 @@
-.routeMap { position: relative; min-width: 0; }
-.liveWork .routeMap .routeDrawing { width: 100%; height: clamp(310px, 50vh, 620px); border: 1px solid var(--line); overflow: hidden; }
-.routeMap .maplibregl-ctrl-group button { width: 44px; height: 44px; }
-.routeMap .maplibregl-canvas:focus-visible { outline: 3px solid var(--accent, #c2410c); outline-offset: -3px; }
-.routeMapReset { position: absolute; top: 10px; left: 10px; background: #fffaf4; box-shadow: 0 1px 6px #26190a24; }
-.routeMap [role='status'] { margin-top: 7px; color: var(--muted); font-size: 13px; }
-
-.routeMapHint { margin: 8px 0 0; color: var(--muted); font-size: 13px; }

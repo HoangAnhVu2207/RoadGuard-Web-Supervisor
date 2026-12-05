@@ -1,0 +1,157 @@
+.routeMap { position: relative; min-width: 0; }
+.liveWork .routeMap .routeDrawing {
+  width: 100%;
+  height: clamp(420px, calc(100dvh - 300px), 700px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.routeMap .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+.routeMap .maplibregl-canvas:focus-visible { outline: 3px solid var(--accent, #c2410c); outline-offset: -3px; }
+
+.routeMapControls {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 70px);
+}
+
+.routeMapReset,
+.routeMap180Btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+  font-size: 13px;
+  font-weight: 650;
+  background: rgba(255, 250, 244, 0.96);
+  box-shadow: 0 2px 8px rgba(38, 25, 10, 0.18);
+}
+
+.routeMap180Btn.isActive {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.routeMapLayerSwitch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255, 250, 244, 0.96);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 8px rgba(38, 25, 10, 0.16);
+
+  button {
+    border: 0;
+    min-height: 32px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: transparent;
+    color: #5b4d42;
+    font-size: 12.5px;
+    font-weight: 650;
+    cursor: pointer;
+
+    &[aria-pressed='true'] { background: var(--accent); color: #fff; }
+  }
+}
+
+.routeMap180Hud {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 44px;
+  z-index: 3;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(28, 22, 18, 0.88);
+  color: #fffaf4;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(20, 14, 10, 0.34);
+  display: grid;
+  gap: 8px;
+}
+
+.routeMap180Top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.routeMap180Label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #f5e6d8;
+
+  strong {
+    color: #ffdc55;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.routeMap180Quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 28px;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fffaf4;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover { background: rgba(255, 255, 255, 0.2); }
+    &[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  }
+}
+
+.routeMap180SliderRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #d6c5b6;
+  font-variant-numeric: tabular-nums;
+
+  input[type='range'] {
+    width: 100%;
+    accent-color: #f97316;
+    cursor: pointer;
+    min-height: 24px !important;
+    padding: 0 !important;
+  }
+}
+
+.routeMap [role='status'] { margin-top: 7px; color: var(--muted); font-size: 13px; }
+.routeMapHint { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+
+@media (max-width: 560px) {
+  .routeMap180Hud {
+    left: 8px;
+    right: 8px;
+    bottom: 28px;
+    padding: 8px 10px;
+  }
+}

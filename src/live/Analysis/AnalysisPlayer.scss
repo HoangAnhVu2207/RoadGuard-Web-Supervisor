@@ -1,0 +1,89 @@
+.analysisPlayerStage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  background: #221c18;
+  overflow: hidden;
+  border-radius: 10px;
+}
+@media (min-width: 960px) {
+  .analysisPlayerStage { max-height: calc(100dvh - 340px); }
+}
+.liveWork .analysisPlayerStage video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+}
+.analysisPlayerPicture { position: relative; pointer-events: none; }
+.analysisPlayerBox { position: absolute; inset: 0; overflow: visible; }
+.analysisPlayerBox rect { fill: none; stroke: #ffdc55; stroke-width: 1.5px; filter: drop-shadow(0 0 1px #39260e); }
+.analysisPlayerToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.analysisPlayerSeek { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; font-size: 13px; }
+.analysisPlayerLabel {
+  position: absolute;
+  inset: 7px auto auto 7px;
+  max-width: calc(100% - 14px);
+  padding: 3px 7px;
+  background: #ffdc55;
+  color: #2f230c;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  &[data-side='right'] { inset-inline: auto 7px; }
+}
+
+.analysisScrubber {
+  display: grid;
+  gap: 5px;
+  padding: 6px 2px 2px;
+}
+.analysisScrubberBar {
+  position: relative;
+  height: 10px;
+  border-radius: 99px;
+  background: #ece4da;
+  cursor: pointer;
+}
+.analysisScrubberProgress {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 99px;
+  background: #f5b98e;
+  pointer-events: none;
+}
+.analysisScrubberDot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  background: #d97706;
+  transition: transform 120ms ease;
+
+  &:hover { transform: translate(-50%, -50%) scale(1.45); z-index: 3; }
+  &.isHigh { background: #dc2626; }
+  &.isActive { background: #c2410c; width: 14px; height: 14px; z-index: 4; box-shadow: 0 0 0 2px rgba(194, 65, 12, 0.35); }
+}
+.analysisScrubberMeta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

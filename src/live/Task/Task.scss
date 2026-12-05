@@ -1,0 +1,67 @@
+.supTaskList { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
+.supTaskCard {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 12px;
+  border: 1px solid var(--line); background: #fff;
+  header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+  :is(h2,h3) { display: flex; align-items: center; gap: 8px; }
+  :is(h2,h3) svg { color: var(--accent); flex-shrink: 0; }
+}
+.supTaskHighlight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.supTaskCodeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #f5f0e8;
+  border: 1px solid #e5dacb;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #4b3f35;
+}
+.supTaskFacts {
+  display: flex; gap: 8px 25px; align-items: flex-start; flex-wrap: wrap; margin: 0;
+  div { min-width: 0; }
+  dt { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  dd { margin: 0; font-weight: 580; }
+}
+.supTaskFacts .supId button { margin-top: -6px; }
+.supWorkspace .supTaskLink {
+  display: inline-flex; justify-self: start; align-items: center; min-height: 44px; text-decoration: none;
+  max-width: 100%; gap: 8px;
+}
+.supTaskInstructions { color: var(--muted); }
+.supTaskOccurrences { list-style: none; padding: 0; margin: 0; }
+.supTaskOccurrences li { padding: 7px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.supTaskDatasets { gap: 10px; }
+@media (max-width: 680px) {
+  .supTaskList { grid-template-columns: minmax(0,1fr); }
+  .supTaskFacts { gap: 8px 15px; }
+}
+
+.supTaskFooterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(28, 25, 23, 0.07);
+}
+.supTaskOperator {
+  display: grid;
+  gap: 2px;
+}
+.supTaskOperator span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.supTaskOperator strong {
+  font-size: 14px;
+  font-weight: 640;
+}

@@ -1,0 +1,309 @@
+import {useMemo, useRef, useState} from 'react';
+import {ArrowUpRight, Bell, CheckCheck, Video} from 'lucide-react';
+import {errorText, pages, request} from '../core/http';
+import {useResource} from '../core/resource';
+import {EmptyState, ResourceState} from '../shared/ResourceState/ResourceState';
+import {DeadlinePill, ShortId, StatusPill} from '../shared/RecordMeta/RecordMeta';
+import {duplicatedPrefixes, formatDateTime, roleLabel} from '../core/labels';
+import {DataTable, type Column} from '../shared/DataTable/DataTable';
+import {useCardEntrance} from '../core/motion';
+import {usePreviewConfig} from '../core/preview';
+import {workspaceHref} from '../core/navigation';
+import {repairItems, repairItemHref} from '../Repairs/repairs.api';
+import {clockPage, type Clock} from './clock.api';
+import {ClockActions} from './ClockActions';
+import './Inbox.scss';
+import '../shared/RecordMeta/Records.scss';
+
+export type NotificationMetadata = {
+  eventCode:string|null; senderKind:string|null; projectId:string|null; taskId:string|null;
+  taskProjectId:string|null; taskCode:string|null; datasetId:string|null; assessmentId:string|null;
+};
+type Notification = {id:string;message:string;read:boolean;occurredAt:string;version:string;metadata?:NotificationMetadata|null};
+type Scope = {classification:string;title?:string;sourceKind:string;sourceId:string;projectId?:string;taskProjectId?:string;taskId?:string;datasetId?:string;eventCode?:string};
+const clockLabels: Record<string,string> = {
+  FastTrackExecution:'Thực hiện xử lý khẩn', DeviceHandover:'Bàn giao thiết bị', FinishedDataSync:'Đồng bộ minh chứng',
+  ProjectManagerReview:'Quản lý dự án xem xét', SupervisorInitialApproval:'Giám sát viên duyệt phương án',
+  SupervisorFinalConfirmation:'Giám sát viên xác nhận hoàn tất', CrewSupplement:'Đội hiện trường bổ sung',
+  SupervisorEscalation:'Giám sát viên tiếp nhận quá hạn', DangerAcknowledgment:'Tiếp nhận cảnh báo an toàn',
+  FirstSafetyCheck:'Kiểm tra an toàn lần đầu',
+};
+const guid = (value?:string|null): value is string => Boolean(value && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value));
+
+export function Inbox({project,id}: {project:string;id?:string}) {
+  if (id) return <NotificationDetails key={id} id={id}/>;
+  return <NotificationList project={project}/>;
+}
+
+function NotificationList({project}: {project:string}) {
+  const {capabilities} = usePreviewConfig();
+  const [revision, setRevision] = useState(0);
+  const [busyAll, setBusyAll] = useState(false);
+  const [notice, setNotice] = useState('');
+  const state = useResource('notifications/' + revision, signal => pages<Notification>('/notifications', signal));
+  const [unreadOnly,setUnreadOnly] = useState(false);
+  const unread = state.data?.filter(row => !row.read) ?? [];
+  const rows = unreadOnly ? unread : state.data;
+  const scope = useRef<HTMLElement>(null);
+  useCardEntrance(scope,rows);
+
+  async function markAllRead() {
+    if (!unread.length || busyAll) return;
+    setBusyAll(true);
+    setNotice('');
+    try {
+      const {requestToken} = await request<{requestToken:string}>('/auth/web/csrf');
+      await request('/notifications/read-batch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': requestToken,
+          'Idempotency-Key': crypto.randomUUID(),
+        },
+        body: JSON.stringify({notificationIds: unread.map(item => item.id)}),
+      });
+      setRevision(v => v + 1);
+      setNotice('Đã đánh dấu tất cả thông báo là đã đọc.');
+    } catch (error) {
+      setNotice(errorText(error));
+    } finally {
+      setBusyAll(false);
+    }
+  }
+
+  return <section className="stack supInbox" ref={scope}>
+    <header className="supFeatureTitle">
+      <div>
+        <h1>Thông báo</h1>
+        {state.data && <p>{unread.length} thông báo chưa đọc · Tổng {state.data.length} thông báo</p>}
+      </div>
+      {capabilities.markNotificationRead && unread.length > 0 && <button type="button" className="secondary"
+        disabled={busyAll} onClick={() => void markAllRead()}>
+        <CheckCheck size={16} aria-hidden="true"/>{busyAll ? 'Đang xử lý…' : 'Đánh dấu tất cả đã đọc'}
+      </button>}
+    </header>
+    {notice && <p className="inboxNotice" role="status">{notice}</p>}
+    {Boolean(state.data?.length) && <div className="inboxFilters" aria-label="Lọc thông báo">
+      <button type="button" className="secondary" aria-pressed={!unreadOnly} onClick={()=>setUnreadOnly(false)}>
+        Tất cả ({state.data?.length})
+      </button>
+      <button type="button" className="secondary" aria-pressed={unreadOnly} onClick={()=>setUnreadOnly(true)}>
+        Chưa đọc ({unread.length})
+      </button>
+    </div>}
+    <ResourceState state={state} loading="Đang tải thông báo…"/>
+    {rows?.length===0 && (unreadOnly
+      ? <EmptyState title="Bạn đã đọc tất cả thông báo."><button type="button" className="secondary" onClick={()=>setUnreadOnly(false)}>Xem tất cả</button></EmptyState>
+      : <EmptyState title="Bạn chưa có thông báo."/> )}
+    <div className="inboxList">
+      {rows?.map(row=><article key={row.id} className={'recordCard inboxCard'+(row.read?'':' inboxUnread')} data-card-enter>
+        <span className="inboxIconWrap"><Bell size={17} aria-hidden="true"/></span>
+        <div className="inboxBody">
+          <header>
+            <h2>{row.message}</h2>
+            <StatusPill tone={row.read?'neutral':'wait'}>{row.read?'Đã đọc':'Chưa đọc'}</StatusPill>
+          </header>
+          <div className="inboxFoot">
+            <span className="recordFacts">{formatDateTime(row.occurredAt)}</span>
+            <a className="recordLink" href={'#/'+project+'/notifications/'+row.id}>Mở thông báo <ArrowUpRight size={15} aria-hidden="true"/></a>
+          </div>
+        </div>
+      </article>)}
+    </div>
+  </section>;
+}
+
+function NotificationDetails({id}: {id:string}) {
+  const {capabilities} = usePreviewConfig();
+  const path = '/notifications/'+id;
+  const [revision,setRevision] = useState(0);
+  const [status,setStatus] = useState('');
+  const [saving,setSaving] = useState(false);
+  const markIntent = useRef<{version:string;key:string}|null>(null);
+  const detail = useResource(path+revision,signal=>request<Notification>(path,{signal}));
+  const scope = useResource(path+'/scope',signal=>request<Scope>(path+'/scope',{signal}));
+  const source = scope.data;
+  const data = detail.data;
+  const sourceProject = source?.taskProjectId || source?.projectId;
+  const isRepair = source?.sourceKind==='RepairWork' && guid(source.sourceId) && guid(sourceProject);
+  const repair = useResource(isRepair ? sourceProject+'/'+source.sourceId : '',async signal=>{
+    if (!isRepair) return undefined;
+    return (await repairItems(sourceProject,signal)).find(({item})=>item.id===source.sourceId);
+  });
+  const destination = (()=>{
+    if (!source || !guid(sourceProject)) return;
+    if (guid(source.datasetId)) return {href:workspaceHref(sourceProject,'dataset/'+source.datasetId),label:'Xem video & phân tích AI',icon:Video};
+    const task = source.taskId ?? source.sourceId;
+    if (guid(task) && source.sourceKind==='SurveyTask') return {href:workspaceHref(sourceProject,'survey/'+task),label:'Mở nhiệm vụ khảo sát'};
+    if (guid(task) && ['FieldTask','FieldInspectionTask'].includes(source.sourceKind)) return {href:workspaceHref(sourceProject,'field/'+task),label:'Mở nhiệm vụ hiện trường'};
+    if (repair.data) return {href:repairItemHref(sourceProject,repair.data.pack,repair.data.item.id),label:'Mở hạng mục sửa chữa'};
+  })();
+
+  async function markRead() {
+    if (!data || saving) return;
+    setSaving(true);
+    setStatus('');
+    if (markIntent.current?.version!==data.version) markIntent.current={version:data.version,key:crypto.randomUUID()};
+    try {
+      const {requestToken} = await request<{requestToken:string}>('/auth/web/csrf');
+      await request(path+'/read',{method:'POST',headers:{
+        'X-CSRF-TOKEN':requestToken, 'Idempotency-Key':markIntent.current.key,
+        'If-Match':'"'+data.version.replaceAll('"','')+'"',
+      }});
+      setRevision(value=>value+1);
+    } catch (error) {
+      setStatus(errorText(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <section className="stack supInbox">
+    <header className="supFeatureTitle"><h1>{source?.title||'Chi tiết thông báo'}</h1></header>
+    <ResourceState state={detail} loading="Đang tải nội dung thông báo…"/>
+    {data && <article className="panel stack inboxDetail">
+      <div className="recordFacts">
+        <StatusPill tone={data.read?'neutral':'wait'}>{data.read?'Đã đọc':'Chưa đọc'}</StatusPill>
+        <span>{formatDateTime(data.occurredAt)}</span><ShortId value={data.id} label="mã thông báo"/>
+      </div>
+      <p>{data.message}</p>
+      {data.metadata?.taskCode && data.metadata.taskCode.length<=48 && <p className="recordFacts">Mã nhiệm vụ {data.metadata.taskCode}</p>}
+      <div className="recordActions">
+        {destination && <a className="recordLink" href={destination.href}>{destination.icon && <destination.icon size={16} aria-hidden="true"/>}
+          {destination.label} <ArrowUpRight size={16} aria-hidden="true"/></a>}
+        {!data.read && capabilities.markNotificationRead && <button className="secondary" disabled={saving} onClick={()=>void markRead()}>{saving?'Đang lưu…':'Đánh dấu đã đọc'}</button>}
+      </div>
+      {status && <p role="alert">{status}</p>}
+    </article>}
+    {isRepair && <ResourceState state={repair} loading="Đang mở hạng mục sửa chữa…"/>}
+    {!detail.error && <ResourceState state={scope} loading="Đang tìm hồ sơ liên quan…"/>}
+  </section>;
+}
+
+const clockStateKey = (clock: Clock) => clock.completedAt ? 'done' : clock.overdue ? 'overdue' : 'active';
+const clockStateOrder = (clock: Clock) => clock.completedAt ? 2 : clock.overdue ? 0 : 1;
+
+export function Duties({project}: {project:string}) {
+  const [cursor,setCursor] = useState<object>();
+  const [verified,setVerified] = useState<Record<string,Clock>>({});
+  const [notice,setNotice] = useState('');
+  const state = useResource(project+JSON.stringify(cursor),signal=>clockPage(project,signal,cursor));
+  const clocks = useMemo(() => {
+    const raw = state.data?.items.map(clock => verified[clock.id] ?? clock) ?? [];
+    return [...raw].sort((a, b) => {
+      const ord = clockStateOrder(a) - clockStateOrder(b);
+      if (ord !== 0) return ord;
+      return (Date.parse(a.currentDueAt) || 0) - (Date.parse(b.currentDueAt) || 0);
+    });
+  }, [state.data, verified]);
+
+  const dupIds = useMemo(() => duplicatedPrefixes(clocks.map(c => c.id)), [clocks]);
+  const counts = useMemo(() => ({
+    overdue: clocks.filter(c => !c.completedAt && c.overdue).length,
+    active: clocks.filter(c => !c.completedAt && !c.overdue).length,
+    done: clocks.filter(c => !!c.completedAt).length,
+  }), [clocks]);
+
+  function goToPage(next?:object) {
+    setVerified({});
+    setNotice('');
+    setCursor(next);
+  }
+
+  const columns: Column<Clock>[] = [
+    {
+      key: 'kind',
+      header: 'Nghĩa vụ',
+      mobilePrimary: true,
+      sortValue: c => clockLabels[c.kind] || c.kind,
+      render: clock => {
+        const hasHistory = clock.extensions.length > 0 || (clock.appointments?.length ?? 0) > 0
+          || Boolean(clock.acknowledgedAt) || (clock.originalDueAt && clock.originalDueAt !== clock.currentDueAt);
+        return <div className="dutyKindCell">
+          <strong>{clockLabels[clock.kind] || 'Nghĩa vụ dự án'}</strong>
+          {clock.appointedRole && <span className="dutyRoleMeta">Vai trò: {roleLabel(clock.appointedRole)}</span>}
+          {hasHistory && <details className="dutyDetails">
+            <summary>Thông tin thời hạn</summary>
+            <p>Hạn ban đầu: {formatDateTime(clock.originalDueAt)}</p>
+            {clock.acknowledgedAt && <p>Tiếp nhận: {formatDateTime(clock.acknowledgedAt)}</p>}
+            {clock.extensions.map(extension => <p key={extension.id}>
+              {formatDateTime(extension.at)} · Gia hạn đến {formatDateTime(extension.newDueAt)} · {extension.reason}
+            </p>)}
+            {clock.appointments?.map(appointment => <p key={appointment.id}>
+              {formatDateTime(appointment.effectiveAt)} · {appointment.reason}
+            </p>)}
+          </details>}
+        </div>;
+      },
+    },
+    {
+      key: 'due',
+      header: 'Hạn xử lý',
+      width: '260px',
+      sortValue: c => Date.parse(c.currentDueAt) || 0,
+      render: clock => <div className="recordFacts"><DeadlinePill at={clock.currentDueAt} status={clock.completedAt ? 'COMPLETED' : undefined}/></div>,
+    },
+    {
+      key: 'status',
+      header: 'Trạng thái',
+      width: '150px',
+      sortValue: c => clockStateOrder(c),
+      render: clock => <StatusPill tone={clock.completedAt?'ok':clock.overdue?'issue':'neutral'}>
+        {clock.completedAt?'Đã hoàn tất':clock.overdue?'Quá hạn':'Đang theo dõi'}
+      </StatusPill>,
+    },
+    {
+      key: 'id',
+      header: 'Mã nghĩa vụ',
+      width: '145px',
+      mobileMeta: true,
+      render: clock => <ShortId value={clock.id} label="mã nghĩa vụ" disambiguate={dupIds} compact/>,
+    },
+    {
+      key: 'actions',
+      header: 'Thao tác',
+      width: '210px',
+      render: clock => <ClockActions key={clock.version} clock={clock} saved={(updated,message)=>{
+        setVerified(previous=>({...previous,[updated.id]:updated}));
+        setNotice(message);
+      }} reload={()=>{goToPage();state.retry();}}/>,
+    },
+  ];
+
+  return <section className="stack supInbox">
+    <header className="supFeatureTitle">
+      <div>
+        <h1>Nghĩa vụ và thời hạn</h1>
+        {state.data && <p>
+          {clocks.length} nghĩa vụ
+          {counts.overdue > 0 && <> · <strong className="dutyOverdueText">{counts.overdue} quá hạn</strong></>}
+          {counts.active > 0 && <> · {counts.active} đang theo dõi</>}
+          {counts.done > 0 && <> · {counts.done} đã hoàn tất</>}
+        </p>}
+      </div>
+    </header>
+    {notice && <p className="inboxNotice" role="status">{notice}</p>}
+    <ResourceState state={state} loading="Đang tải nghĩa vụ…"/>
+    {state.data?.items.length===0 && <EmptyState title="Chưa có thời hạn trong phạm vi của bạn."/>}
+    {state.statusCode===409 && cursor && <button type="button" className="secondary" onClick={()=>goToPage()}>Tải lại từ trang đầu</button>}
+    {clocks.length > 0 && <DataTable
+      rows={clocks}
+      rowKey={c => c.id}
+      columns={columns}
+      searchPlaceholder="Tìm theo tên nghĩa vụ, vai trò, mã…"
+      searchText={c => `${clockLabels[c.kind] ?? c.kind} ${c.appointedRole ? roleLabel(c.appointedRole) : ''} ${c.id}`}
+      filterLabel="Trạng thái"
+      filterOptions={[
+        {value: 'overdue', label: 'Quá hạn', count: counts.overdue},
+        {value: 'active', label: 'Đang theo dõi', count: counts.active},
+        {value: 'done', label: 'Đã hoàn tất', count: counts.done},
+      ]}
+      filterMatch={(c, val) => clockStateKey(c) === val}
+      ariaLabel="Danh sách nghĩa vụ và thời hạn"
+    />}
+    {(cursor || state.data?.continuation) && <div className="recordActions">
+      {cursor && <button className="secondary" onClick={()=>goToPage()}>Về trang đầu</button>}
+      {state.data?.continuation && <button className="secondary" onClick={()=>goToPage(state.data?.continuation)}>Trang sau</button>}
+    </div>}
+  </section>;
+}

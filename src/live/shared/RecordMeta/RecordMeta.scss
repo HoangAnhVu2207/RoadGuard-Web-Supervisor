@@ -1,0 +1,22 @@
+.supId { position: relative; display: inline-flex; vertical-align: middle; }
+.supId .supArcCopyBtn {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.supId-compact .supArcCopyBtn {
+  min-height: 24px;
+  padding: 1px 6px;
+  font-size: 11.5px;
+}
+
+.supStatus { white-space: nowrap; }
+.supDeadline { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.supDeadlineHint {
+  padding: 1px 5px; border-radius: 4px; font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.02em; background: color-mix(in oklab, currentColor 14%, transparent);
+}
+.supReadOnlyBanner { width: 100%; }

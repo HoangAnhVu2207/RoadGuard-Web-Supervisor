@@ -1,0 +1,115 @@
+.modelValHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modelValActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.modelValKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.modelValKpi {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(28, 25, 23, 0.1);
+  background: #fff;
+  display: grid;
+  gap: 4px;
+}
+
+.modelValKpi span {
+  font-size: 0.82rem;
+  color: #57534e;
+}
+
+.modelValKpi strong {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+  color: #1c1917;
+}
+
+.modelValKpi small {
+  font-size: 0.78rem;
+  color: #78716c;
+}
+
+.modelValSectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modelValSectionHead h2,
+.modelValTwoCol h2 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1rem;
+}
+
+.modelValTableWrap {
+  overflow-x: auto;
+}
+
+.modelValTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.modelValTable th,
+.modelValTable td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+  white-space: nowrap;
+}
+
+.modelValTable th {
+  font-size: 0.77rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #57534e;
+  background: #faf8f4;
+}
+
+.modelValTable td.isNum {
+  font-variant-numeric: tabular-nums;
+}
+
+.modelValSamples {
+  font-size: 0.83rem;
+  color: #44403c;
+}
+
+.modelValTwoCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 1480px) {
+  .modelValTwoCol {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1024px) {
+  .modelValKpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

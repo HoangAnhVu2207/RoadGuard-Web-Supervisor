@@ -1,0 +1,157 @@
+.activityHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.activityToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.activityPresets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #57534e;
+}
+
+.activityPresets button {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(28, 25, 23, 0.12);
+  background: #fff;
+  color: #44403c;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.activityPresets button[aria-pressed="true"] {
+  background: #fff7ed;
+  border-color: rgba(194, 65, 12, 0.4);
+  color: #9a3412;
+}
+
+.activityRightFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.activitySearch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(28, 25, 23, 0.14);
+  background: #fff;
+  min-width: 240px;
+}
+
+.activitySearch input {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  width: 100%;
+  outline: none;
+}
+
+.activityTableWrap {
+  overflow-x: auto;
+}
+
+.activityTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.activityTable th,
+.activityTable td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+  vertical-align: middle;
+}
+
+.activityTable th {
+  font-size: 0.77rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #57534e;
+  background: #faf8f4;
+  white-space: nowrap;
+}
+
+.activityTable td.isTime {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #44403c;
+}
+
+.activityTable td.isSummary {
+  max-width: 420px;
+  line-height: 1.4;
+}
+
+.activitySourceCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.activityJump {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #9a3412;
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.82rem;
+}
+
+.activityJump:hover {
+  text-decoration: underline;
+}
+
+.activityPager {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.activityFooterNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: #78716c;
+}
+
+.activityPage,
+.activityPage .panel,
+.activityToolbar {
+  min-width: 0;
+  max-width: 100%;
+}
+.activityToolbar > * {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.activityTableWrap {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}

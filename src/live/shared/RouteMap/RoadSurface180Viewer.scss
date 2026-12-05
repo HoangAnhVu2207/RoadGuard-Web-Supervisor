@@ -1,0 +1,322 @@
+.surface180Panel {
+  margin-top: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(28, 25, 23, 0.14);
+  background: #141210;
+  color: #fafaf9;
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.surface180Panel.isLoading {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  background: #fffcf7;
+  color: #44403c;
+  font-size: 0.88rem;
+}
+
+.surface180Spin {
+  color: #c2410c;
+  animation: surface180Spin 1.8s linear infinite;
+}
+
+@keyframes surface180Spin {
+  to { transform: rotate(360deg); }
+}
+
+.surface180Panel.isEmpty {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  background: #fffdf9;
+  color: #292524;
+  border-style: dashed;
+}
+
+.surface180EmptyIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.surface180EmptyText {
+  display: grid;
+  gap: 6px;
+}
+
+.surface180EmptyText p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #57534e;
+  line-height: 1.45;
+}
+
+.surface180EmptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.surface180Head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.surface180HeadLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.surface180Badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(234, 88, 12, 0.22);
+  color: #fdba74;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.surface180Counter {
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface180Defect {
+  font-size: 0.85rem;
+  color: #e7e5e4;
+}
+
+.surface180Conf {
+  font-size: 0.76rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface180Tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.surface180Tools button.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fafaf9;
+  border-color: rgba(255, 255, 255, 0.16);
+  height: 30px;
+  padding: 0 9px;
+  font-size: 0.8rem;
+}
+
+.surface180Tools button.secondary:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.surface180ZoomLabel {
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: #d6d3d1;
+  min-width: 38px;
+  text-align: center;
+}
+
+.surface180Link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #c2410c;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.surface180Link:hover {
+  background: #ea580c;
+}
+
+.surface180Stage {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+}
+
+.surface180Nav {
+  height: 64px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.surface180Nav:hover:not(:disabled) {
+  background: rgba(234, 88, 12, 0.35);
+}
+
+.surface180Nav:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.surface180Viewport {
+  position: relative;
+  height: clamp(240px, 34vh, 380px);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0a0908;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  place-items: center;
+}
+
+.surface180Canvas {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  transition: transform 0.14s ease-out;
+  will-change: transform;
+}
+
+.surface180Canvas img {
+  display: block;
+  max-width: 100%;
+  max-height: clamp(230px, 33vh, 370px);
+  object-fit: contain;
+  user-select: none;
+}
+
+.surface180Bbox {
+  position: absolute;
+  border: 2px solid #f97316;
+  background: rgba(249, 115, 22, 0.14);
+  pointer-events: none;
+}
+
+.surface180Bbox span {
+  position: absolute;
+  top: -20px;
+  left: -2px;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #c2410c;
+  color: #fff;
+  border-radius: 4px 4px 0 0;
+}
+
+.surface180ImgError {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d6d3d1;
+  font-size: 0.85rem;
+}
+
+.surface180MetaBar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(12, 10, 9, 0.82);
+  font-size: 0.78rem;
+  color: #e7e5e4;
+}
+
+.surface180MetaBar span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.surface180ScrubRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.surface180Range {
+  display: grid;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: #d6d3d1;
+}
+
+.surface180Range input[type="range"] {
+  width: 100%;
+  accent-color: #ea580c;
+}
+
+.surface180Strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.surface180Thumb {
+  flex: none;
+  width: 82px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background: #1c1917;
+  color: #e7e5e4;
+  display: grid;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.surface180Thumb img {
+  width: 100%;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 5px;
+  display: block;
+}
+
+.surface180Thumb span {
+  font-size: 0.7rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface180Thumb.isCurrent {
+  border-color: #f97316;
+  background: rgba(234, 88, 12, 0.2);
+}
+
+@media (max-width: 720px) {
+  .surface180ScrubRow {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,330 @@
+.approvalsHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.approvalsHeaderActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.approvalsTotalBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: #f5f5f4;
+  color: #44403c;
+  border: 1px solid rgba(28, 25, 23, 0.12);
+}
+
+.approvalsTotalBadge.hasPending {
+  background: #fff7ed;
+  color: #9a3412;
+  border-color: rgba(194, 65, 12, 0.3);
+}
+
+.approvalsNotice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff7ed;
+  border: 1px solid rgba(194, 65, 12, 0.25);
+  color: #7c2d12;
+  font-weight: 600;
+}
+
+.approvalsTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 14px;
+  background: #f5f2ec;
+  border: 1px solid rgba(28, 25, 23, 0.08);
+}
+
+.approvalsTabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #44403c;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.approvalsTabBtn:hover {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.approvalsTabBtn.isActive {
+  background: #fff;
+  color: #9a3412;
+  border-color: rgba(194, 65, 12, 0.26);
+  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.08);
+}
+
+.approvalsTabCount {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(28, 25, 23, 0.08);
+  color: #57534e;
+}
+
+.approvalsTabCount.isHot {
+  background: #c2410c;
+  color: #fff;
+}
+
+.approvalsPanel {
+  padding: 20px 22px;
+}
+
+.approvalsSectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.approvalsSectionHead h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.approvalsGeoSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #faf8f4;
+  border: 1px solid rgba(28, 25, 23, 0.08);
+}
+
+.approvalsInlineMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.86rem;
+  color: #57534e;
+}
+
+.approvalsDecisionBox {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(194, 65, 12, 0.22);
+  background: #fffcf8;
+}
+
+.approvalsDecisionBox h3 {
+  margin: 0;
+  font-size: 0.96rem;
+}
+
+.approvalsFormRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: 12px;
+}
+
+.approvalsFormRow label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #44403c;
+}
+
+.approvalsBtnGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.approvalsCardList {
+  display: grid;
+  gap: 12px;
+}
+
+.approvalsItemCard {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(28, 25, 23, 0.1);
+  background: #fffdf9;
+  display: grid;
+  gap: 10px;
+}
+
+.approvalsItemTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.approvalsPlanText {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #44403c;
+  line-height: 1.45;
+}
+
+.approvalsInlineAction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.approvalsSubList {
+  margin-top: 8px;
+  display: grid;
+  gap: 8px;
+}
+
+.approvalsSubList h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #57534e;
+}
+
+.approvalsMiniRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+
+.approvalsMiniRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(28, 25, 23, 0.09);
+  background: #fff;
+  text-decoration: none;
+  color: inherit;
+  font-size: 0.84rem;
+}
+
+.approvalsMiniRow:hover {
+  border-color: rgba(194, 65, 12, 0.35);
+  background: #fffaf5;
+}
+
+.approvalsMiniRow > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #9a3412;
+  font-weight: 600;
+}
+
+.closureChecklist {
+  display: grid;
+  gap: 12px;
+}
+
+.closureChecklist h3 {
+  margin: 0;
+  font-size: 0.96rem;
+}
+
+.closureGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.closureCheckItem {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(28, 25, 23, 0.1);
+  background: #faf8f4;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.closureCheckItem.is-ok {
+  border-color: rgba(21, 128, 61, 0.25);
+  background: #f0fdf4;
+}
+
+.closureCheckItem.is-warn {
+  border-color: rgba(194, 65, 12, 0.24);
+  background: #fffaf5;
+}
+
+.closureCheckItem strong {
+  font-size: 0.86rem;
+  color: #1c1917;
+}
+
+.transferStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.transferStats > div {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(28, 25, 23, 0.1);
+  background: #faf8f4;
+  display: grid;
+  gap: 4px;
+}
+
+.transferStats span {
+  font-size: 0.82rem;
+  color: #57534e;
+}
+
+.transferStats strong {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+  color: #1c1917;
+}
+
+@media (max-width: 960px) {
+  .closureGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .transferStats,
+  .approvalsFormRow,
+  .approvalsInlineAction {
+    grid-template-columns: 1fr;
+  }
+}

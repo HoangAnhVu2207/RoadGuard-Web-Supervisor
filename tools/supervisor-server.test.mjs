@@ -59,9 +59,17 @@ const dockerWrites = [
   ['POST', `${api}/auth/change-password`],
   ['POST', `${api}/processing-jobs/${id}/retry`],
   ['POST', `${api}/files/${id}/preview/retry`],
+  ['POST', `${project}/offline/grants`],
+  ['POST', `${project}/offline/grants/${id}/revoke`],
+  ['POST', `${project}/offline/packages/prepare`],
+  ['POST', `${project}/offline/artifacts`],
+  ['POST', `${project}/receiving-requests/${id}/ack`],
+  ['POST', `${project}/receiving-requests/${id}/appointment`],
+  ['PUT', `${repair}/notification-supervisor`],
+  ['DELETE', `${repair}/notification-supervisor`],
 ];
 
-async function start(t, environment, demo = false) {
+async function start(t, environment, demo = false, readOnly = false) {
   const calls = [];
   const upstream = createServer(async (req, res) => {
     const chunks = [];
@@ -92,22 +100,23 @@ async function start(t, environment, demo = false) {
   t.after(() => upstream.listening && closeUpstream());
 
   const target = `http://${host}:${upstream.address().port}`;
-  const preview = await startSupervisorPreview(environment, demo, {host, port: 0, target});
+  const preview = await startSupervisorPreview(environment, demo, {host, port: 0, target, readOnly});
   t.after(() => preview.close());
   return {origin: `http://${host}:${preview.httpServer.address().port}`, calls, closeUpstream};
 }
 
 const sessionHeaders = {'Cookie': '__Host-RoadGuardSupSession=test-session', 'X-CSRF-TOKEN': 'test-csrf-token'};
 
-for (const [environment, demo, workflowEnabled, dockerOnlyEnabled] of [
-  ['docker', false, true, true],
-  ['ubuntu', false, false, false],
-  ['ubuntu', true, true, false],
+for (const [environment, demo, readOnly, enabled] of [
+  ['docker', false, false, true],
+  ['ubuntu', false, false, true],
+  ['ubuntu', true, false, true],
+  ['ubuntu', false, true, false],
 ]) {
-  const label = demo ? 'ubuntu demo' : environment;
+  const label = readOnly ? 'ubuntu read-only' : demo ? 'ubuntu demo' : environment;
 
   test(`${label} advertises the same capabilities it enforces`, async t => {
-    const {origin, calls} = await start(t, environment, demo);
+    const {origin, calls} = await start(t, environment, demo, readOnly);
     const config = await fetch(`${origin}/api/preview-config`);
     assert.equal(config.status, 200);
     assert.match(config.headers.get('content-type'), /^application\/json\b/);
@@ -115,23 +124,26 @@ for (const [environment, demo, workflowEnabled, dockerOnlyEnabled] of [
     assert.deepEqual(await config.json(), {
       environment,
       capabilities: {
-        createProject: workflowEnabled,
-        decideRoadGeometry: workflowEnabled,
-        approveRepair: workflowEnabled,
-        confirmRepair: workflowEnabled,
-        correctRepair: dockerOnlyEnabled,
-        markNotificationRead: dockerOnlyEnabled,
-        manageDrones: dockerOnlyEnabled,
-        createExport: dockerOnlyEnabled,
-        decideCase: dockerOnlyEnabled,
-        managePersonnel: dockerOnlyEnabled,
-        manageProject: dockerOnlyEnabled,
-        manageRoadCoverage: dockerOnlyEnabled,
-        manageLifecycle: dockerOnlyEnabled,
-        manageAncillary: dockerOnlyEnabled,
-        changeOwnPassword: dockerOnlyEnabled,
-        retryAnalysis: dockerOnlyEnabled,
-        retryVideoPreview: dockerOnlyEnabled,
+        createProject: enabled,
+        decideRoadGeometry: enabled,
+        approveRepair: enabled,
+        confirmRepair: enabled,
+        correctRepair: enabled,
+        markNotificationRead: enabled,
+        manageDrones: enabled,
+        createExport: enabled,
+        decideCase: enabled,
+        managePersonnel: enabled,
+        manageProject: enabled,
+        manageRoadCoverage: enabled,
+        manageLifecycle: enabled,
+        manageAncillary: enabled,
+        changeOwnPassword: enabled,
+        retryAnalysis: enabled,
+        retryVideoPreview: enabled,
+        manageOffline: enabled,
+        manageUrgentDuties: enabled,
+        manageNotificationSupervisor: enabled,
       },
     });
     assert.equal(calls.length, 0);
@@ -146,7 +158,7 @@ for (const [environment, demo, workflowEnabled, dockerOnlyEnabled] of [
       assert.equal(calls.at(-1).path, `${auth}/${action}`);
     }
 
-    for (const [routes, enabled] of [[workflowWrites, workflowEnabled], [dockerWrites, dockerOnlyEnabled]]) {
+    for (const routes of [workflowWrites, dockerWrites]) {
       for (const [method, path] of routes) {
         const prevCalls = calls.length;
         const response = await fetch(`${origin}${path}`, {method, headers: {...sessionHeaders, Origin: origin}});
@@ -206,8 +218,6 @@ test('blocks off-origin, wrong-method and unlisted requests before they reach th
     ['POST', `${api}/projects/not-a-guid/road-geometry-drafts/${id}/confirm`, {Origin: origin}],
     ['POST', `${upload}/cancel`, {Origin: origin}],
     ['POST', `${api}/uploads`, {Origin: origin}],
-    ['POST', `${project}/road-coverage`, {Origin: origin}],
-    ['POST', `${project}/handover-documents`, {Origin: origin}],
     ['POST', '/api/preview-config', {Origin: origin}],
   ]) {
     const response = await fetch(`${origin}${path}`, {method, headers});

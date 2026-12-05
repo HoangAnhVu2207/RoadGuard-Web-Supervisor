@@ -63,7 +63,7 @@ test('Từ nhiệm vụ đến dataset, ảnh lỗi AI và chuyển phát hiện
 });
 test('Đọc bản trình và chọn đoạn tuyến',async({page})=>{
  await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
- await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
+ await openModule(page,'Tuyến & Bản đồ 180°','Bản đồ & Hiện trường');
  await expect(page.getByRole('heading',{name:'Tuyến và đoạn'})).toBeVisible();
  const map = page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'});
  const missingMap = page.getByText('Chưa có tọa độ WGS84.',{exact:true})
@@ -83,7 +83,7 @@ for(const width of [1440,390]){
 test('MapLibre vẽ tuyến và đánh dấu đoạn có tọa độ WGS84 ở '+width+'px',async({page})=>{
   await page.setViewportSize({width,height:width===390?844:900});
   await page.emulateMedia({reducedMotion:'reduce'});
-  if(width===390) await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:503}));
+  if(width===390) await page.route('https://tiles.openfreemap.org/**',route=>route.fulfill({status:503}));
   const spans=[[[106.700,10.740],[106.702,10.740]],[[106.702,10.740],[106.704,10.740]]];
   const line={type:'LineString',coordinates:[...spans[0],...spans[1].slice(1)]};
   const wgs84Centerline=width===390?undefined:line;
@@ -104,7 +104,7 @@ test('MapLibre vẽ tuyến và đánh dấu đoạn có tọa độ WGS84 ở '
     await route.fulfill({response,json:{...data,route:{...data.route,sampleOnly:false,wgs84Centerline,widthProfile},segmentSet:{...data.segmentSet,segments}}});
   });
   await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
-  await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
+  await openModule(page,'Tuyến & Bản đồ 180°','Bản đồ & Hiện trường');
   const map=page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'});
   await expect(map).toHaveAttribute('data-ready','true',{timeout:20000});
   await expect(map.locator('canvas')).toBeVisible();
@@ -152,7 +152,7 @@ test('Thiếu bề rộng giữ tim tuyến và lý trình',async({page})=>{
       segmentSet:{...packet.segmentSet,segments:[{...segment,wgs84Geometry:line}]}}});
   });
   await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
-  await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
+  await openModule(page,'Tuyến & Bản đồ 180°','Bản đồ & Hiện trường');
   const map=page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'});
   await expect(map).toHaveAttribute('data-ready','true',{timeout:20000});
   await expect(map).toHaveAttribute('data-outline-count','0');
@@ -185,7 +185,7 @@ test(fallback.name,async({page})=>{
     await route.fulfill({response,json:packet});
   });
   await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
-  await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
+  await openModule(page,'Tuyến & Bản đồ 180°','Bản đồ & Hiện trường');
   await expect(page.getByText(fallback.notice,{exact:true})).toBeVisible();
   await expect(page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'})).toHaveCount(0);
   const segment=page.getByRole('button',{name:/^Đoạn 1 ·/});
@@ -203,7 +203,7 @@ test('MapLibre đọc WGS84 thật của bộ đoạn đã công bố ở '+widt
   await page.emulateMedia({reducedMotion:'reduce'});
   await openWorkspace(page,project);
   const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/projects/'+project+'/geometry-package');
-  await openModule(page,'Tuyến và đoạn','Kỹ thuật & hạ tầng tuyến');
+  await openModule(page,'Tuyến & Bản đồ 180°','Bản đồ & Hiện trường');
   const packetResponse=await response;
   expect(packetResponse.ok()).toBe(true);
   const packet=await packetResponse.json();

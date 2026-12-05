@@ -1,0 +1,48 @@
+.coverageSection { gap: 10px; }
+.coverageTwoCol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.coverageSubCard {
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fdfbf8; gap: 8px;
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h3 { margin: 0; font-size: 15px; }
+}
+@media (max-width: 1000px) { .coverageTwoCol { grid-template-columns: minmax(0, 1fr); } }
+.coverageSection h2 { margin: 0; }
+.coverageNote, .coverageRow p { color: var(--muted); font-size: 13px; }
+.coverageRow + .coverageRow { border-top: 1px solid var(--line); padding-top: 9px; }
+.coverageRow p { margin: 4px 0 0; }
+.coverageSection .recordFacts svg { flex-shrink: 0; color: var(--accent); }
+.roadCoverage :is(.secondary, .primary, summary) { min-height: 44px; }
+.coverageRow .recordLink { margin-top: 5px; }
+.coverageSaved {
+  border: 1px solid #c5dac2;
+  border-radius: 9px;
+  background: #f0f8ef;
+  color: #275a35;
+  margin: 0;
+  padding: 10px 12px;
+}
+.coverageEdit {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  summary { cursor: pointer; padding-block: 11px; font-weight: 650; }
+}
+.coverageForm {
+  padding-bottom: 12px;
+  fieldset {
+    display: grid;
+    gap: 10px;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  label { display: grid; gap: 4px; min-width: 0; }
+  :is(input,textarea,select) { min-width: 0; width: 100%; min-height: 44px; }
+  button { justify-self: start; }
+  [role="alert"] { color: var(--danger,#a62c23); overflow-wrap: anywhere; }
+}
+.coverageFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  gap: 10px;
+}

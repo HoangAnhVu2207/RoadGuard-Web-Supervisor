@@ -216,3 +216,30 @@ Tệp gồm `SPEC.md`, `DESIGN.md`, `docs/API-SUP.md`, `UI_UX_AUDIT.md`, `README
 - [x] Cập nhật knowledge space FE bằng contract, rule và thiết kế hiện hành. Dùng `CHANGELOG.md` cho lịch sử. Bàn giao lệnh mở Web Sup/Studio, cách chạy nhanh và trình diễn, API theo thao tác, bộ fixture, ID demo, mốc GitHub Desktop và kết quả theo môi trường. README dẫn về tài liệu đang dùng.
 
 **Nghiệm thu** (P0-01 đến P2-03). Đủ ảnh và ca kiểm cho 13 màn ở 1440 × 900 và 390 × 844, cùng đăng nhập và shell dùng chung. Số trang tràn ngang hoặc cắt chữ ngoài thiết kế, lỗi JavaScript và lỗi console ngoài ca mô phỏng lỗi đều bằng 0. Kiểm tương phản AA và đối chiếu điểm trước/sau theo rubric trong PLAN. Gắn test cho từng thao tác. Mục thiếu dữ liệu hoặc chưa chạy ở trạng thái chờ.
+
+
+## Chặng 5 · Hoàn thiện chức năng Supervisor, Nhóm AI riêng & Bản đồ 180° bề mặt đường (ui-v4)
+
+| Task | Nội dung hoàn thành | Kết quả nghiệm thu |
+| --- | --- | --- |
+| T19 | Mở đủ **20 capability ghi** (`manageOffline`, `manageUrgentDuties`, `manageNotificationSupervisor` + 17 nhóm cũ) trên `docker`, `ubuntu` và `ubuntu --demo`, giữ cờ `--read-only` kiểm thử chỉ đọc. | Đạt · `node --test tools/supervisor-server.test.mjs` **9/9 PASS** |
+| T20 | Xây dựng `LockHint` (hiển thị nút bị khóa kèm **lý do & hướng dẫn giải quyết** thay vì ẩn mất) và ngăn **`? Hướng dẫn`** tích hợp trên Topbar (`AppUserGuide.tsx`). | Đạt · `tests/supervisor-v2.spec.ts` kiểm chứng cả chế độ ghi và chỉ đọc |
+| T21 | Tái cấu trúc Sidebar **5 nhóm** (tách riêng nhóm **Trí tuệ nhân tạo (AI)** gồm đúng 2 mục không chồng chéo: *Phân tích & Video AI* và *Kiểm tra Models AI*), giữ 100% route alias cũ. | Đạt · `tests/supervisor-v2.spec.ts` + `tests/desktop-24inch.spec.ts` |
+| T22 | Xây dựng **View 180° bề mặt đường từ ảnh AI cắt** (`surface-frames.api.ts`, `RoadSurface180Viewer.tsx`, `RouteMap.tsx`): chiếu `frameFileId` + GPS telemetry SRT lên lớp `surface-pins` & nón hướng nhìn `surface-fov` của MapLibre, hỗ trợ góc lia 180° (`-90° → +90°`), zoom `1×–3×`, bật/tắt khung AI, thanh lướt dọc tuyến và phím tắt `←/→`. | Đạt · Kiểm chứng trên tất cả màn có bản đồ (`1920px`, `1440px`, `390px`) |
+| T23 | Xây dựng **Trung tâm Nghiệm thu 5 Tab có badge đếm** (`Approvals.tsx`: *Tim tuyến · Phương án sửa chữa · Nghiệm thu sửa chữa · Thi công & Đóng dự án* kèm **Checklist 4 điều kiện đóng dự án** · *Chuyển giao nghĩa vụ*). | Đạt · `tests/supervisor-v2.spec.ts` |
+| T24 | Xây dựng **Xử lý cấp bách & An toàn 3 Tab** (`UrgentSafety.tsx`: *Fast Track + Eligibility + Giám sát cảnh báo*, *An toàn tạm thời*, *Yêu cầu tiếp nhận `receiving-requests` ack/appointment & Quá hạn SLA*) và **Điều phối ngoại tuyến 3 Tab** (`OfflineCoordination.tsx`: *Quyền bàn giao cấp & thu hồi*, *Gói dữ liệu*, *Thiết bị ngoại tuyến*). | Đạt · `tests/supervisor-v2.spec.ts` + `tools/supervisor-server.test.mjs` |
+| T25 | Xây dựng nhóm AI: **Phân tích & Video AI** (`AiHub.tsx`) và **Kiểm tra Models AI** (`ModelValidation.tsx` đọc MAE/RMSE/Bias thật từ `GET P/reports/items?metric=validationMetrics` + `processing-jobs` + `ai-mock-runs`, 0 mock) + **Nhật ký hoạt động độc lập** (`ActivityLog.tsx` từ `GET P/reports/timeline`). | Đạt · `tests/supervisor-v2.spec.ts` (đã Việt hóa toàn bộ enum) |
+| T26 | Nâng cấp **Quản trị & Phong tỏa** (`SystemAdmin.tsx`, `ReportAncillary.tsx` đưa **Phong tỏa pháp lý** lên tab cấp 1), **Tiếp nhận phản ánh** (`Cases.tsx`), **Vòng đời** (`LifecycleActions.tsx`) và **Thiết bị bay** (`DroneRegistry.tsx`) với `LockHint`. | Đạt · `tests/supervisor-v2.spec.ts` |
+| T27 | Nghiệm thu đa khung hình (`1920×1000`, `1536×864`, `1440×900`, `390×844` không tràn ngang) & hồi quy toàn suite. | Đạt · `npm run build` (0 lỗi), `proxy` 9/9, `test:fast` 9/9, `desktop-24inch + supervisor-v2` 6/6 PASS |
+| T28 | Đồng bộ tài liệu knowledge space FE (`SPEC.md`, `DESIGN.md`, `docs/API-SUP.md`, `CHANGELOG.md`, `TASKS.md`). | Đạt |
+
+## Chặng 6 · Kế hoạch tối ưu UI/UX đóng vai người dùng thật (T29–T36)
+
+- [x] **T29 · Khung Shell, Topbar & Sidebar thu gọn (`railCompact`):** Sửa `z-index: 40` cho `.supRail` và `z-index: 45` cho `.supNavLinks.isFlyout`, gắn `Tooltip` bên phải cho 5 icon nhóm khi thu gọn; kiểm chứng Playwright click thật 5/5 nhóm × mục con khi thu gọn không bị đè.
+- [x] **T30 · Xử lý cấp bách & An toàn (`/urgent`) & Phòng thủ `ShortId`:** Bọc phòng thủ `formatShortId(value)` tránh crash `value.trim()` khi BE thiếu trường `id`; map `id ?? obligationId ?? safetyObligationId` cho `temporary-safety-obligations`; Việt hóa thuật ngữ kỹ thuật.
+- [x] **T31 · Lịch giám sát (`/`) & Trung tâm Nghiệm thu (`/approvals`):** Tinh chỉnh tương phản Dark mode thẻ sự kiện lịch, dải ảnh hiện trường AI, Việt hóa `SUBMITTED` / `Normal`, nút chính `Duyệt phương án` chuẩn Arc UI.
+- [x] **T32 · Tuyến & Bản đồ 180° (`/geometry`), Phạm vi tuyến (`/coverage`) & Hồ sơ dự án (`/project`):** Hero banner ảnh drone thật, tối ưu Dark mode danh sách đoạn tuyến & thẻ bàn giao.
+- [x] **T33 · Nhóm AI (`/ai`, `/dataset/...`, `/ai-models`):** Thẻ ảnh AI mặc định kèm chuyển bảng chi tiết; hiển thị tức thì danh sách phát hiện AI ở `Analysis.tsx` không khóa cứng bằng skeleton khi đang sắp xếp.
+- [x] **T34 · Nhiệm vụ khảo sát (`/surveys`), Hồ sơ sửa chữa (`/repairs`) & Tiếp nhận phản ánh (`/cases`):** Thẻ ảnh drone khảo sát, sửa icon tìm kiếm `DataTable`, đồng bộ `ImageCompare` và Dark mode.
+- [x] **T35 · Dự án & Nguồn lực (`/lifecycle`, `/offline`, `/personnel`, `/drones`):** Đồng bộ Drawer Nhân sự / Thiết bị bay ở cả Light & Dark mode, `LockHint` rõ ràng.
+- [x] **T36 · Báo cáo (`/reports`), Nhật ký (`/activity`), Quản trị (`/system`) & Nghiệm thu Playwright 18 màn:** Kiểm chứng đầy đủ 18 màn + 4 màn chi tiết + thu gọn sidebar + 0 `pageerror` + 0 tràn ngang `390×844` / `1366×768` / `1920×1000`.

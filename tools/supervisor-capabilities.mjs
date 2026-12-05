@@ -11,7 +11,7 @@ const writes = {
   approveRepair: [post(`${repair}/approve`)],
   confirmRepair: [post(`${repair}/final-confirmation`)],
   correctRepair: [post(`${repair}/corrections`)],
-  markNotificationRead: [post(`notifications/${guid}/read`)],
+  markNotificationRead: [post(`notifications/${guid}/read`), post('notifications/read-batch')],
   manageDrones: [post('drones'), route('PATCH', `drones/${guid}`)],
   createExport: [post(`${project}/exports`)],
   decideCase: [post(`cases/${guid}/(triage|routing-decisions)`)],
@@ -39,15 +39,28 @@ const writes = {
   changeOwnPassword: [post('auth/change-password')],
   retryAnalysis: [post(`processing-jobs/${guid}/retry`)],
   retryVideoPreview: [post(`files/${guid}/preview/retry`)],
+  manageOffline: [
+    post(`${project}/offline/grants`),
+    post(`${project}/offline/grants/${guid}/revoke`),
+    post(`${project}/offline/packages/prepare`),
+    post(`${project}/offline/artifacts`),
+  ],
+  manageUrgentDuties: [
+    post(`${project}/receiving-requests/${guid}/ack`),
+    post(`${project}/receiving-requests/${guid}/appointment`),
+  ],
+  manageNotificationSupervisor: [
+    route('PUT', `${repair}/notification-supervisor`),
+    route('DELETE', `${repair}/notification-supervisor`),
+  ],
 };
-const demoWrites = new Set(['createProject', 'decideRoadGeometry', 'approveRepair', 'confirmRepair']);
 
-export function supervisorPreviewConfig(environment, demo) {
+export function supervisorPreviewConfig(environment, demo = false, readOnly = false) {
   if ((environment !== 'docker' && environment !== 'ubuntu') || (demo && environment !== 'ubuntu')) {
     throw Error('Chọn docker, ubuntu hoặc ubuntu --demo.');
   }
   const capabilities = Object.fromEntries(Object.keys(writes).map(name => [
-    name, environment === 'docker' || (demo && demoWrites.has(name)),
+    name, !readOnly,
   ]));
   return {environment, capabilities};
 }

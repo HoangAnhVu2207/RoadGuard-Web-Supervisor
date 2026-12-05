@@ -1,0 +1,152 @@
+.repairQueue { display: grid; gap: 10px; }
+
+.repairPackBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.repairPackChipWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.repairPackChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: #5b4d42;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover { border-color: #d9b89c; color: var(--ink); }
+  &.isActive { background: #fff0e4; border-color: #e2a472; color: #9a3412; font-weight: 700; }
+}
+
+.repairExportBtn.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.repairNotice {
+  margin: 0;
+  padding: 9px 12px;
+  border-left: 3px solid var(--accent);
+  background: #fff5ec;
+  border-radius: 6px;
+  font-size: 13.5px;
+}
+
+.repairPlanCell {
+  display: grid;
+  gap: 3px;
+}
+
+.repairTitleHeading {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.repairTitleLink {
+  color: var(--ink);
+  font-weight: 680;
+  text-decoration: none;
+  &:hover { color: var(--accent); text-decoration: underline; }
+}
+
+.repairPackMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.repairModeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  background: #f5f0e8;
+  color: #5b4d42;
+
+  &.isFast {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+  }
+}
+
+.repairIdStack {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.repairHeadingTitle {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  h1 { margin: 0; }
+}
+.repairHeading h2 { font-size: 18px; margin: 0; }
+.repairComparison {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px;
+  h2 { font-size: 17px; margin: 0; }
+}
+.repairAttempt {
+  > p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+  & + & { border-block-start: 1px solid var(--line); padding-block-start: 10px; }
+}
+.repairPhotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 8px; }
+.repairPhoto.secondary {
+  display: grid; align-content: start; text-align: start; overflow: hidden; padding: 0; color: var(--ink);
+  img, .repairImageUnavailable {
+    width: 100%; height: auto; aspect-ratio: 16 / 10; display: block; object-fit: contain; background: #f6f0e8;
+    max-height: 230px;
+  }
+  .repairImageUnavailable { display: grid; place-content: center; justify-items: center; gap: 6px; font-size: 12px; }
+  > span:not(.repairImageUnavailable) { display: grid; padding: 8px 10px; gap: 3px; }
+  strong { font-size: 13px; }
+  small { color: var(--muted); font-weight: 400; }
+}
+.repairDecision {
+  h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; margin: 0; }
+  label { flex: 1 1 14rem; }
+}
+.repairEligibility {
+  overflow-wrap: anywhere;
+  h2 { font-size: 17px; margin: 0; }
+  ul { margin: 0; padding-inline-start: 1.25em; }
+}
+.repairHistory {
+  summary { display: flex; align-items: center; min-height: 44px; }
+  summary::after { content: '+'; margin-left: auto; }
+  &[open] summary::after { content: '−'; }
+  p { display: grid; gap: 4px; border-block-start: 1px solid var(--line); padding-block-start: 8px; }
+  span { color: var(--muted); font-size: 13px; }
+}
+.repairSafetyRow {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px;
+  border-block-start: 1px solid var(--line); margin-block-start: 6px; padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .repairComparison { grid-template-columns: 1fr; }
+  .repairPhoto.secondary :is(img, .repairImageUnavailable) { max-height: 160px; }
+  .repairDecision button { width: 100%; }
+}

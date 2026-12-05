@@ -2,7 +2,7 @@ import {defineConfig} from '@playwright/test';
 import {testProfile} from './tools/test-profile.mjs';
 
 const showDemo = process.env.RG_SHOW_DEMO === '1' || process.env.RG_SHOW === '1';
-const standard = ['supervisor.spec.ts', 'login-visual.spec.ts'];
+const standard = ['supervisor.spec.ts', 'login-visual.spec.ts', 'desktop-24inch.spec.ts', 'supervisor-v2.spec.ts'];
 const workflow = [
   ...((process.env.RG_LOCAL_TASK || process.env.RG_LOCAL_DATASET) ? ['local-flight.spec.ts'] : []),
   ...(process.env.RG_LOCAL_DATASET ? ['local-repair.spec.ts'] : []),
@@ -23,6 +23,8 @@ const docker = [
 ];
 const ubuntu = [
   'login-visual.spec.ts',
+  'desktop-24inch.spec.ts',
+  'supervisor-v2.spec.ts',
   'ubuntu-read.spec.ts',
   ...(testProfile.name === 'ubuntu-demo' && process.env.RG_UBUNTU_CREATE_PROJECT === '1' ? ['local-workflow.spec.ts'] : []),
   ...(testProfile.name === 'ubuntu-demo' ? workflow : []),

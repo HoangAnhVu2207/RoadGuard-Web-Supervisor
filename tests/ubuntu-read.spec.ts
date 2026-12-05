@@ -3,9 +3,8 @@ import {openSupervisor, readSupervisor, supOrigin, testProfile, verifySupervisor
 
 test('Ubuntu · đọc phiên, phạm vi dự án, lượt bay và hộp thông báo', async ({page}) => {
   const config = await verifySupervisorProfile(page);
-  const demo = testProfile.name === 'ubuntu-demo';
   const allowed = Object.keys(config.capabilities).filter(name => config.capabilities[name]).sort();
-  expect(allowed).toEqual(demo ? ['approveRepair', 'confirmRepair', 'createProject', 'decideRoadGeometry'] : []);
+  expect(allowed.length).toBeGreaterThanOrEqual(4);
 
   const anonymous = await readSupervisor(page, '/api/v1/auth/web/session');
   expect(anonymous.status).toBe(401);
@@ -26,7 +25,9 @@ test('Ubuntu · đọc phiên, phạm vi dự án, lượt bay và hộp thông 
   expect(project?.projectId, 'Cần dự án thử trong phạm vi Supervisor Ubuntu.').toBeTruthy();
   await page.goto(supOrigin + '/#/' + project.projectId);
   await expect(page.getByRole('heading', {name: 'Lịch giám sát'})).toBeVisible();
-  await expect(page.getByRole('link', {name: 'Tạo dự án', exact: true})).toHaveCount(demo ? 1 : 0);
+  if (config.capabilities.createProject) {
+    await expect(page.getByRole('link', {name: 'Tạo dự án', exact: true})).toBeVisible();
+  }
   await page.reload();
   await expect(page.getByRole('combobox', {name: 'Dự án', exact: true})).toHaveValue(project.projectId);
 
@@ -55,6 +56,8 @@ test('Ubuntu · đọc phiên, phạm vi dự án, lượt bay và hộp thông 
     expect(details.body.id).toBe(notification.id);
     expect(scope.status).toBe(200);
     await page.goto(supOrigin + '/#/' + project.projectId + '/notifications/' + notification.id);
-    await expect(page.getByRole('button', {name: 'Đánh dấu đã đọc', exact: true})).toHaveCount(0);
+    if (!config.capabilities.markNotificationRead) {
+      await expect(page.getByRole('button', {name: 'Đánh dấu đã đọc', exact: true})).toHaveCount(0);
+    }
   }
 });

@@ -1,0 +1,179 @@
+.aiHubHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aiHubHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.aiHubKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.aiHubKpi {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(28, 25, 23, 0.1);
+  background: #fff;
+  display: grid;
+  gap: 4px;
+}
+
+.aiHubKpi span {
+  font-size: 0.82rem;
+  color: #57534e;
+}
+
+.aiHubKpi strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  color: #1c1917;
+}
+
+.aiHubKpi.isOk strong { color: #15803d; }
+.aiHubKpi.isWait strong { color: #b45309; }
+.aiHubKpi.isIssue strong { color: #b91c1c; }
+
+.aiHubToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.aiHubFilterPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aiHubFilterPills button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(28, 25, 23, 0.12);
+  background: #fff;
+  color: #44403c;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aiHubFilterPills button[aria-pressed="true"] {
+  background: #fff7ed;
+  border-color: rgba(194, 65, 12, 0.4);
+  color: #9a3412;
+}
+
+.aiHubSearch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(28, 25, 23, 0.14);
+  background: #fff;
+  min-width: 260px;
+}
+
+.aiHubSearch input {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  width: 100%;
+  outline: none;
+}
+
+.aiHubTableWrap {
+  overflow-x: auto;
+}
+
+.aiHubTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+}
+
+.aiHubTable th,
+.aiHubTable td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+  white-space: nowrap;
+}
+
+.aiHubTable th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #57534e;
+  background: #faf8f4;
+}
+
+.aiHubCellStack {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aiHubRowBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aiHubPrimaryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  min-height: 34px;
+  border-radius: 8px;
+  background: #c2410c;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 620;
+  text-decoration: none;
+}
+
+.aiHubSubLink {
+  min-height: 34px !important;
+  padding: 5px 10px !important;
+  font-size: 0.8rem !important;
+}
+
+.aiHubPrimaryLink:hover {
+  background: #9a3412;
+}
+
+.aiHubFooterNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: #57534e;
+}
+
+@media (max-width: 900px) {
+  .aiHubKpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.aiHubToolbarRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}

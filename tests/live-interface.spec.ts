@@ -4,13 +4,12 @@ import {demoAccounts,openModule,openSupervisor} from '../tools/test-profile.mjs'
 test('Phản ánh, thông báo, nghĩa vụ và công cụ Sup đọc API Web đúng phạm vi',async({page})=>{
   await openSupervisor(page,await demoAccounts());
   for(const [nav,heading,path,group] of [
-    ['Phản ánh','Phản ánh','/cases','Giám sát & hiện trường'],
+    ['Tiếp nhận phản ánh','Phản ánh','/cases','Điều hành & Phê duyệt'],
     ['Thông báo','Thông báo','/notifications'],
-    ['Nghĩa vụ','Nghĩa vụ và thời hạn','/clocks','Kỹ thuật & hạ tầng tuyến'],
-    ['Vòng đời dự án','Vòng đời dự án','/lifecycle','Quản trị dự án'],
-    ['Phạm vi tuyến','Phạm vi tuyến','/road-coverage','Kỹ thuật & hạ tầng tuyến'],
-    ['Báo cáo','Báo cáo dự án','/reports/summary','Quản trị dự án'],
-    ['Thiết bị bay','Thiết bị bay','/drones','Nguồn lực & hệ thống'],
+    ['Vòng đời & Đóng dự án','Vòng đời dự án','/lifecycle','Dự án & Nguồn lực'],
+    ['Phạm vi tuyến','Phạm vi tuyến','/road-coverage','Bản đồ & Hiện trường'],
+    ['Báo cáo & Xuất hồ sơ','Báo cáo dự án','/reports/summary','Báo cáo & Kiểm toán'],
+    ['Thiết bị bay','Thiết bị bay','/drones','Dự án & Nguồn lực'],
   ]){
     const receipt=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith(path)&&response.request().method()==='GET');
     if(group) await openModule(page,nav,group);
@@ -24,7 +23,7 @@ test('Phản ánh, thông báo, nghĩa vụ và công cụ Sup đọc API Web đ
 
 test('Sup đăng ký thiết bị rồi cập nhật phiên bản và đọc lại',async({page})=>{
   await openSupervisor(page,await demoAccounts());
-  await openModule(page,'Thiết bị bay','Nguồn lực & hệ thống');
+  await openModule(page,'Thiết bị bay','Dự án & Nguồn lực');
   await page.getByRole('button',{name:'Thêm thiết bị'}).click();
   const serial='SUP-WEB-'+Date.now();
   await page.getByLabel('Số sê-ri').fill(serial);
@@ -49,7 +48,7 @@ test('Sup đăng ký thiết bị rồi cập nhật phiên bản và đọc l�
 
 test('Báo cáo Sup mở nguồn chỉ số và dòng thời gian',async({page})=>{
   await openSupervisor(page,await demoAccounts());
-  await openModule(page,'Báo cáo','Quản trị dự án');
+  await openModule(page,'Báo cáo & Xuất hồ sơ','Báo cáo & Kiểm toán');
   const items=page.waitForResponse(res=>new URL(res.url()).pathname.endsWith('/reports/items'));
   await page.getByRole('combobox',{name:'Chỉ số'}).selectOption('surveyTasksByStatus');
   expect((await items).status()).toBe(200);
@@ -130,6 +129,13 @@ for (const dataset of djiDatasets) {
   test('DJI '+dataset.name+' mở đúng ảnh, GPS và khung khoanh vùng', async ({page}) => {
     await openSupervisor(page, await demoAccounts());
     await page.goto('/#/'+gpsProject+'/dataset/'+dataset.id);
+    const seenCandidates = new Map<string, any>();
+    page.on('response', async response => {
+      if (response.url().includes('/ai-candidates/') && response.ok()) {
+        const body = await response.json().catch(() => null);
+        if (body?.detectionId) seenCandidates.set(body.detectionId, body);
+      }
+    });
     const candidateResponse = page.waitForResponse(response => response.url().includes('/ai-candidates/'));
     const trackResponse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/telemetry'));
     await page.locator('.analysisRun').filter({hasText:'Đã phân tích'}).getByRole('link',{name:'Xem lượt phân tích'}).first().click();
@@ -138,8 +144,14 @@ for (const dataset of djiDatasets) {
     const trackResult = await trackResponse;
     expect(candidateResult.ok()).toBe(true);
     expect(trackResult.ok()).toBe(true);
-    const candidate = await candidateResult.json();
     const track = await trackResult.json();
+    const photo = page.getByRole('img',{name:'Ảnh phát hiện AI',exact:true});
+    await expect.poll(()=>photo.evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBeGreaterThan(0);
+    // Đợi danh sách hoàn tất sắp xếp tăng dần theo timestampMs trước khi đối chiếu phát hiện đang chọn
+    await expect(page.getByText('Đã sắp tăng dần theo thời gian video')).toBeVisible({timeout:10000});
+    const activeId = await photo.getAttribute('data-detection');
+    expect(activeId).toBeTruthy();
+    const candidate = seenCandidates.get(activeId!) ?? await candidateResult.json();
     expect(track.workId).toBe(candidate.runId);
     expect(track.attemptId).toBe(candidate.attemptId);
     expect(track.sourceVideoFileId).toBe(candidate.sourceVideoFileId);
@@ -156,8 +168,6 @@ for (const dataset of djiDatasets) {
       expect(track.intervals).toHaveLength(0);
       await expect(gps).toHaveText('Chưa có GPS đo được cho lượt này');
     }
-    const photo = page.getByRole('img',{name:'Ảnh phát hiện AI',exact:true});
-    await expect.poll(()=>photo.evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBeGreaterThan(0);
     await expect(photo).toHaveAttribute('data-detection',candidate.detectionId);
 
     const overlay = page.getByTestId('frame-detection-box').locator('rect');

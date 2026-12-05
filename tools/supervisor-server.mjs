@@ -90,7 +90,7 @@ function trustedLocalhostTls() {
 }
 
 export async function startSupervisorPreview(environment, demo = false, options = {}) {
-  const config = supervisorPreviewConfig(environment, demo);
+  const config = supervisorPreviewConfig(environment, demo, Boolean(options.readOnly));
   const docker = environment === 'docker';
   const host = options.host ?? (docker ? '127.0.0.1' : 'localhost');
   const port = options.port ?? (docker ? 4177 : demo ? 8743 : 4178);
@@ -186,7 +186,9 @@ export async function startSupervisorPreview(environment, demo = false, options 
 
 if (import.meta.main) {
   const [environment, flag, ...rest] = process.argv.slice(2);
-  if ((flag && flag !== '--demo') || rest.length) throw Error('Chọn docker, ubuntu hoặc ubuntu --demo.');
-  const server = await startSupervisorPreview(environment, flag === '--demo');
+  if ((flag && flag !== '--demo' && flag !== '--read-only') || rest.length) {
+    throw Error('Chọn docker, ubuntu, ubuntu --demo hoặc ubuntu --read-only.');
+  }
+  const server = await startSupervisorPreview(environment, flag === '--demo', {readOnly: flag === '--read-only'});
   console.log(`Web Supervisor: ${server.resolvedUrls.local[0]}`);
 }

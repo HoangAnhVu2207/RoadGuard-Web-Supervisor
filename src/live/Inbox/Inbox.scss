@@ -1,0 +1,88 @@
+.inboxFilters { display: flex; flex-wrap: wrap; gap: 8px; }
+.inboxFilters [aria-pressed='true'] { background: #fff2e8; border-color: #e8bc9e; color: var(--accent); font-weight: 700; }
+
+.inboxNotice {
+  margin: 0;
+  padding: 9px 12px;
+  border-left: 3px solid var(--accent);
+  background: #fff5ec;
+  border-radius: 6px;
+  font-size: 13.5px;
+}
+
+.inboxList {
+  display: grid;
+  gap: 10px;
+}
+
+.inboxCard {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+
+  header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 6px 12px; }
+  h2 { font-size: 15.5px; margin: 0; line-height: 1.4; }
+}
+
+.inboxIconWrap {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f5efe6;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+
+  .inboxUnread & {
+    background: #fff0e3;
+    color: var(--accent);
+  }
+}
+
+.inboxBody {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inboxFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inboxDetail > p { margin: 0; overflow-wrap: anywhere; }
+
+.dutyKindCell {
+  display: grid;
+  gap: 3px;
+}
+
+.dutyRoleMeta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dutyDetails {
+  margin-top: 4px;
+  font-size: 12.5px;
+
+  summary {
+    color: var(--accent);
+    cursor: pointer;
+    font-weight: 600;
+    padding: 2px 0;
+  }
+
+  p {
+    margin: 3px 0;
+    color: #5b4d42;
+  }
+}
+
+.dutyOverdueText {
+  color: #b91c1c;
+}

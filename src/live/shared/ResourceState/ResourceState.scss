@@ -1,0 +1,56 @@
+.resourceStateWrap {
+  width: 100%;
+}
+.resourceState {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-panel);
+  border: 1px dashed var(--border);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+.resourceLoading {
+  display: grid;
+  gap: 10px;
+}
+.resourceSkeletonRows {
+  display: grid;
+  gap: 8px;
+}
+.resourceLoadingLabel {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.resourceErrorAlert {
+  width: 100%;
+}
+.resourceErrorBody {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.resourceHelp {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.resourceTech {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.resourceTech code {
+  display: block;
+  margin-top: 4px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  overflow-wrap: anywhere;
+}
+.resourceActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}

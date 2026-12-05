@@ -1,0 +1,96 @@
+.droneHeader {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.droneRegistry .droneEdit { justify-self: start; }
+.droneRegistry button { min-height: 40px; }
+
+.droneTools {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 200px);
+  gap: 10px;
+  align-items: end;
+}
+.droneTools label, .droneForm label { display: grid; gap: 4px; min-width: 0; font-size: 13px; color: var(--muted); }
+.droneTools :is(input, select), .droneForm :is(input, select) {
+  width: 100%; min-width: 0; min-height: 40px;
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--ink);
+}
+.droneSearch { position: relative; display: block; }
+.droneSearch svg { position: absolute; left: 10px; top: 11px; color: var(--muted); }
+.droneSearch input { padding-left: 36px !important; }
+
+.droneModelTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 680;
+  color: var(--ink);
+  white-space: nowrap;
+
+  svg { color: var(--accent); flex-shrink: 0; }
+}
+
+.droneSerial {
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-size: 12.5px;
+  background: #f5f0e8;
+  padding: 2px 7px;
+  border-radius: 5px;
+  color: #3f342c;
+  white-space: nowrap;
+}
+
+.droneChecklist {
+  color: #5b4d42;
+  font-size: 13px;
+}
+
+.droneRowBtn.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px !important;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.droneDrawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  max-width: 100%;
+  width: 420px;
+  max-height: 100dvh;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  overflow: auto;
+
+  &::backdrop { background: #2c211b54; }
+  article { padding: 18px; overflow-wrap: anywhere; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h2 { margin: 0; font-size: 18px; min-width: 0; }
+}
+
+.droneDetailList {
+  margin: 4px 0 8px;
+  dt { color: var(--muted); font-size: 12.5px; }
+  dd { margin: 3px 0 12px; font-weight: 600; }
+}
+
+.droneForm fieldset { display: grid; gap: 10px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.droneNotice { padding: 8px 10px; border-left: 3px solid var(--accent); background: #fff5ec; margin: 0; border-radius: 6px; font-size: 13.5px; }
+
+@media (max-width: 520px) {
+  .droneTools { grid-template-columns: minmax(0, 1fr); }
+}
